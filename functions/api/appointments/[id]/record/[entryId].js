@@ -21,7 +21,15 @@ export async function onRequestPatch({ request, env, params, data }) {
   if (Object.keys(errors).length) return fail(400, 'Some details need fixing.', { errors })
   const sets = []
   const binds = []
-  if ('title' in values) { sets.push('title = ?'); binds.push(values.title || (e.type === 'prescription' ? 'Prescription' : null)) }
+  if ('vaccines' in values && e.type === 'vaccination') {
+    sets.push('items = ?')
+    binds.push(JSON.stringify((values.vaccines || []).map((name) => ({ kind: 'vaccine', name }))))
+  }
+  if ('title' in values) {
+    const fallbackTitle = e.type === 'prescription' ? 'Prescription' : e.type === 'vaccination' ? ((values.vaccines || []).join(', ').slice(0, 120) || 'Vaccination') : null
+    sets.push('title = ?')
+    binds.push(values.title || fallbackTitle)
+  }
   if ('description' in values) { sets.push('description = ?'); binds.push(values.description) }
   if ('details' in values) { sets.push('details = ?'); binds.push(Object.keys(values.details).length ? JSON.stringify(values.details) : null) }
   if (!sets.length) return fail(400, 'Nothing to change.')

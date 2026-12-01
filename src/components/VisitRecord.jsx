@@ -14,9 +14,12 @@ const WRITERS = ['vet', 'owner', 'admin']
 const KINDS = {
   note: { label: 'Note', icon: NotebookPen, hint: 'General observations' },
   diagnosis: { label: 'Diagnosis', icon: Stethoscope, hint: 'Findings, e.g. PE, Dx and Rx' },
+  vaccination: { label: 'Vaccination', icon: Syringe, hint: 'Vaccines given at this visit' },
   prescription: { label: 'Prescription', icon: Pill, hint: 'Medicines to give or take home' },
   treatment_plan: { label: 'Treatment Plan', icon: ClipboardList, hint: 'A plan over days or weeks' },
 }
+const DEFAULT_VACCINES = ['Anti-Rabies', '5-in-1', '6-in-1', '8-in-1', '4-in-1 (Cat)', 'Kennel Cough', 'Deworming']
+const VACCINE_SVC = /vaccin|rabies|arv|kcv|deworm/i
 // A new diagnosis starts from the clinic's usual layout; vets fill in each line.
 const DIAGNOSIS_TEMPLATE = { diagnosis: 'PE: \nDx: \nRx: \nFF UP: ' }
 // Photos on what a vet writes: made at most 1600 px and JPEG before uploading (mobile data).
@@ -38,7 +41,7 @@ async function uploadPhoto(appointmentId, entryId, file) {
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'A photo didn’t upload. Try again.')
 }
 
-function PhotoField({ kept, setKept, added, setAdded }) {
+function PhotoField({ kept, setKept, added, setAdded, hint = 'optional: lab results, X-rays, skin, wounds' }) {
   const input = useRef(null)
   const pick = (fileList) => {
     const files = [...fileList].filter((f) => f.type.startsWith('image/')) // copied now: the list empties when the input is reset
@@ -46,7 +49,7 @@ function PhotoField({ kept, setKept, added, setAdded }) {
   }
   return (
     <div className="stack" style={{ gap: 8 }}>
-      <span className="field-label">Photos <span className="cell-sub">(optional: lab results, X-rays, skin, wounds)</span></span>
+      <span className="field-label">Photos <span className="cell-sub">({hint})</span></span>
       <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => { pick(e.target.files); e.target.value = '' }} />
       {(kept.length > 0 || added.length > 0) && (
         <div className="vr-photos">
@@ -71,7 +74,8 @@ const blankMed = () => ({ name: '', productId: null, dose: '', qty: '1', dispens
 function WritePanel({ a, kind, entry, onClose, onDone }) {
   const editing = !!entry
   const K = KINDS[kind]
-  const products = useApi(kind === 'prescription' && !editing ? 'services/picker' : null).data?.products || []
+  const picker = useApi((kind === 'prescription' && !editing) || kind === 'vaccination' ? 'services/picker' : null)
+  const products = picker.data?.products || []
   const byName = useMemo(() => Object.fromEntries(products.map((p) => [p.name.toLowerCase(), p])), [products])
   const d = entry?.details || {}
   const [v, setV] = useState({
@@ -79,6 +83,8 @@ function WritePanel({ a, kind, entry, onClose, onDone }) {
     status: d.status || 'active', priority: d.priority || 'medium', start: d.start || a.day, targetEnd: d.targetEnd || '', objectives: d.objectives || '', protocol: d.protocol || '',
   })
   const [meds, setMeds] = useState([blankMed()])
+  const [vaccines, setVaccines] = useState(() => (kind === 'vaccination' && entry?.items?.length ? entry.items.map((i) => i.detail || i.name).filter(Boolean) : []))
+  const [customVax, setCustomVax] = useState('')
   const [kept, setKept] = useState(() => entry?.images || [])
   const [added, setAdded] = useState([])
   const [busy, setBusy] = useState(false)
@@ -88,16 +94,60 @@ function WritePanel({ a, kind, entry, onClose, onDone }) {
   const set = (patch) => setV((x) => ({ ...x, ...patch }))
   const setMed = (i, patch) => setMeds((m) => m.map((x, k) => (k === i ? { ...x, ...patch } : x)))
 
+  const vaccineOptions = useMemo(() => {
+    if (kind !== 'vaccination') return []
+    const out = []
+    const seen = new Set()
+    const push = (name) => {
+      const clean = String(name || '').trim()
+      if (!clean) return
+      const key = clean.toLowerCase()
+      if (seen.has(key)) return
+      seen.add(key)
+      out.push(clean)
+    }
+    for (const sv of picker.data?.services || []) {
+      if (!VACCINE_SVC.test(sv.name || '') && !VACCINE_SVC.test(sv.category || '')) continue
+      if (sv.variations?.length) sv.variations.forEach((vr) => push(vr.name))
+      else push(sv.name)
+    }
+    if (!out.length && picker.data) DEFAULT_VACCINES.forEach(push)
+    vaccines.forEach(push)
+    return out
+  }, [kind, picker.data, vaccines])
+
+  const toggleVaccine = (name) => {
+    setVaccines((prev) => (prev.some((x) => x.toLowerCase() === name.toLowerCase())
+      ? prev.filter((x) => x.toLowerCase() !== name.toLowerCase())
+      : [...prev, name]))
+  }
+  const addCustomVaccine = () => {
+    const clean = customVax.trim()
+    if (!clean) return
+    if (!vaccines.some((x) => x.toLowerCase() === clean.toLowerCase())) setVaccines((prev) => [...prev, clean])
+    setCustomVax('')
+  }
+
   async function save() {
     setBusy(true)
     setError(null)
     const details = kind === 'treatment_plan' ? { status: v.status, priority: v.priority, start: v.start, targetEnd: v.targetEnd, objectives: v.objectives, protocol: v.protocol } : undefined
     try {
       let entryId = entry?.id
-      if (editing) await api(`appointments/${a.id}/record/${entry.id}`, { method: 'PATCH', body: { title: v.title, description: v.description, ...(details ? { details } : {}) } })
-      else {
+      if (editing) {
+        await api(`appointments/${a.id}/record/${entry.id}`, {
+          method: 'PATCH',
+          body: {
+            title: kind === 'vaccination' ? '' : v.title,
+            description: v.description,
+            ...(details ? { details } : {}),
+            ...(kind === 'vaccination' ? { vaccines } : {}),
+          },
+        })
+      } else {
         entryId = (await api(`appointments/${a.id}/record`, { method: 'POST', body: {
           type: kind, title: v.title, description: v.description, details,
+          vaccines: kind === 'vaccination' ? vaccines : undefined,
           medicines: kind === 'prescription' ? meds.filter((m) => m.name.trim()).map((m) => ({ productId: m.productId, name: m.name.trim(), dose: m.dose, qty: m.qty, dispense: m.dispense })) : undefined,
         } })).entryId
       }
@@ -140,8 +190,42 @@ function WritePanel({ a, kind, entry, onClose, onDone }) {
       )}>
       <ErrorNote error={error && !Object.keys(errors).length ? error : null} />
       <section className="form-section">
-        <Field label="Title" optional={kind === 'prescription'} error={errors.title}>{(f) => <input {...f} value={v.title} onChange={(e) => set({ title: e.target.value })} maxLength={120}
-          placeholder={{ note: 'e.g. Post-op check', diagnosis: 'e.g. Skin check: dermatitis', prescription: 'Prescription', treatment_plan: 'e.g. Pulse dosing, itraconazole' }[kind]} autoFocus />}</Field>
+        {kind === 'vaccination' ? (
+          <div className="stack" style={{ gap: 10 }}>
+            <span className="field-label">Vaccines</span>
+            {!picker.data ? <PawLoader small label="Loading vaccines…" /> : (
+              <div className="chips" role="group" aria-label="Select vaccines">
+                {vaccineOptions.map((name) => {
+                  const on = vaccines.some((x) => x.toLowerCase() === name.toLowerCase())
+                  return (
+                    <button key={name} type="button" className="choice" aria-pressed={on} onClick={() => toggleVaccine(name)}>
+                      {name}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+            <div className="inline-row">
+              <label className="sr-only" htmlFor="vax-custom">Other vaccine</label>
+              <input
+                id="vax-custom"
+                className="input"
+                value={customVax}
+                onChange={(e) => setCustomVax(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustomVaccine() } }}
+                maxLength={100}
+                placeholder="Add another vaccine, e.g. Deworming + ARV"
+              />
+              <button type="button" className="btn btn-quiet" onClick={addCustomVaccine} disabled={!customVax.trim()}>
+                <Plus aria-hidden /> Add
+              </button>
+            </div>
+            {errors.vaccines && <span className="field-error">{errors.vaccines}</span>}
+          </div>
+        ) : (
+          <Field label="Title" optional={kind === 'prescription'} error={errors.title}>{(f) => <input {...f} value={v.title} onChange={(e) => set({ title: e.target.value })} maxLength={120}
+            placeholder={{ note: 'e.g. Post-op check', diagnosis: 'e.g. Skin check: dermatitis', prescription: 'Prescription', treatment_plan: 'e.g. Pulse dosing, itraconazole' }[kind]} autoFocus />}</Field>
+        )}
         {kind === 'treatment_plan' && (
           <>
             <div className="form-row">
@@ -178,11 +262,12 @@ function WritePanel({ a, kind, entry, onClose, onDone }) {
         {kind === 'prescription' && editing && entry.items.length > 0 && (
           <p className="field-hint" style={{ margin: 0 }}>Medicines: {entry.items.map((i) => `${i.name}${i.detail ? ` · ${i.detail}` : ''}`).join(', ')}. To change them, remove this prescription and add a new one (and update Services &amp; Products if something wasn't given).</p>
         )}
-        <Field label={kind === 'prescription' ? 'Notes' : kind === 'treatment_plan' ? 'Notes' : 'Description'} optional={kind !== 'note' && kind !== 'diagnosis'} error={errors.description}>
+        <Field label={kind === 'note' || kind === 'diagnosis' ? 'Description' : 'Notes'} optional={kind !== 'note' && kind !== 'diagnosis'} error={errors.description}>
           {(f) => <textarea {...f} rows={kind === 'diagnosis' || kind === 'note' ? 8 : 4} value={v.description} onChange={(e) => set({ description: e.target.value })}
-            />}
+            placeholder={kind === 'vaccination' ? 'e.g. brand, lot number, injection site, or next dose' : undefined} />}
         </Field>
-        <PhotoField kept={kept} setKept={setKept} added={added} setAdded={setAdded} />
+        <PhotoField kept={kept} setKept={setKept} added={added} setAdded={setAdded}
+          hint={kind === 'vaccination' ? 'optional: vaccine sticker, booklet, or card' : undefined} />
       </section>
     </Panel>
   )
@@ -222,7 +307,7 @@ function RecordWindow({ a, record, canWrite, open, tab, setTab, onWrite, onClose
             </li>
           ))}
         </ul>
-      ) : <p className="muted" style={{ margin: 0 }}>{tab === 'vaccination' ? 'Vaccines given are added here at check-out.' : `No ${TABS.find(([k]) => k === tab)[1].toLowerCase()} for this visit yet.`}</p>}
+      ) : <p className="muted" style={{ margin: 0 }}>No {TABS.find(([k]) => k === tab)[1].toLowerCase()} for this visit yet.</p>}
     </Panel>
   )
 }

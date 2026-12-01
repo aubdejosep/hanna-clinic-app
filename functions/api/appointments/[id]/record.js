@@ -29,12 +29,16 @@ export async function onRequestPost({ request, env, params, data }) {
       return { kind: 'product', name: r?.name || m.name, detail: m.dose, qty: m.qty || null, ...(r?.product_id || m.productId ? { productId: r?.product_id || m.productId } : {}), ...(m.dispense ? {} : { notes: 'Not given from the clinic' }) }
     })
   }
+  if (v.type === 'vaccination') {
+    items = (v.vaccines || []).map((name) => ({ kind: 'vaccine', name }))
+  }
   const recId = await visitRecordId(env, appt, true)
   const sort = await env.DB.prepare('SELECT COALESCE(MAX(sort), -1) + 1 AS n FROM medical_entries WHERE record_id = ? AND auto IS NULL').bind(recId).first()
+  const fallbackTitle = v.type === 'prescription' ? 'Prescription' : v.type === 'vaccination' ? ((v.vaccines || []).join(', ').slice(0, 120) || 'Vaccination') : null
   const row = await env.DB.prepare(`INSERT INTO medical_entries (record_id, pet_id, day, type, title, description, items, details, sort, created_by, staff_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`).bind(recId, appt.pet_id, appt.day, v.type, v.title || (v.type === 'prescription' ? 'Prescription' : null),
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`).bind(recId, appt.pet_id, appt.day, v.type, v.title || fallbackTitle,
     v.description, JSON.stringify(items), v.details && Object.keys(v.details).length ? JSON.stringify(v.details) : null, Math.min(sort.n, 999), data.staff.name, data.staff.id).first()
-  if (items.length) await syncVisit(env, id, data.staff) // medicines given now: stock and the services entry follow if already checked out
-  await audit(env, data.staff.email, 'write_record', 'medical_entry', row.id, { appointment: id, type: v.type, title: v.title })
+  if (v.type === 'prescription' && items.length) await syncVisit(env, id, data.staff) // medicines given now: stock and the services entry follow if already checked out
+  await audit(env, data.staff.email, 'write_record', 'medical_entry', row.id, { appointment: id, type: v.type, title: v.title || fallbackTitle })
   return json({ ok: true, entryId: row.id }, 201)
 }
