@@ -10,15 +10,16 @@ import { PageHead } from '../components/ui.jsx'
 
 function Shot({ s }) {
   const [big, setBig] = useState(false)
+  const src = `/guide/${s.img}.webp?v=${encodeURIComponent(__APP_VERSION__)}`
   useEffect(() => { if (!big) return undefined; const k = (e) => { if (e.key === 'Escape') setBig(false) }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [big])
   return (
     <>
       <button type="button" className={`ug-shot ${s.phone ? 'is-phone' : ''}`} onClick={() => setBig(true)} title="See it bigger">
-        <img src={`/guide/${s.img}.webp`} alt={s.alt} loading="lazy" width={s.phone ? 520 : 1280} height={s.phone ? 1125 : 800} />
+        <img src={src} alt={s.alt} loading="lazy" width={s.phone ? 520 : 1280} height={s.phone ? 1125 : 800} />
       </button>
       {big && (
         <div className="lightbox" role="dialog" aria-modal="true" aria-label={s.alt} onClick={() => setBig(false)}>
-          <img src={`/guide/${s.img}.webp`} alt={s.alt} />
+          <img src={src} alt={s.alt} />
           <button type="button" className="icon-btn rc-lightbox-close" onClick={() => setBig(false)} aria-label="Close" title="Close"><X /></button>
         </div>
       )}
