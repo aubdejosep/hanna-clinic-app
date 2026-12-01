@@ -1,7 +1,7 @@
 // The User Guide's guides (pages/UserGuidePage.jsx) and the search over them (the search box beside the bell shows
 // matching guide steps as "Guides"). Screenshots: public/guide/*.webp, from a demo copy with made-up clients only.
 // A guide: {id, title, icon, intro, steps: [{title, kw (search words), text, img?, alt?, key?}], tips}.
-import { ClipboardList, PawPrint, ReceiptText, UserPlus } from 'lucide-react'
+import { ClipboardList, PawPrint, ReceiptText, Tag, UserPlus } from 'lucide-react'
 
 export const stepId = (s) => s.key || s.img
 
@@ -94,6 +94,26 @@ export const GUIDES = [
     tips: [
       <>Don’t register the owner again for a new pet: one owner, all their pets on one page.</>,
       <>To fix a pet’s details later, open the pet and tap <b>Edit</b>.</>,
+    ],
+  },
+  {
+    id: 'promos', title: 'December Promos: Applying Holiday Discounts', icon: Tag,
+    intro: 'How to apply the December 2026 promos in Take Payment with one tap — the app checks the rules, calculates the discount on the eligible service only, and fills in the receipt note.',
+    steps: [
+      { title: 'Add all items for the visit, then check December Promos', kw: 'december promos holiday discount groom protect grooming vaccine deworming tick flea preventive take payment', img: 'd1-open', alt: 'Take Payment showing the December Promos buttons under Total',
+        text: <>Open <b>Take Payment</b> on the visit and add any extra service or medicine first (such as a Vaccine, Deworming, or Tick/Flea Preventive). Under <b>Total</b>, the <b>December Promos</b> section shows which promos qualify and the exact peso amount off. Promos that don’t qualify are greyed out with the reason why.</> },
+      { title: 'Tap the qualifying promo, then choose Paid With', kw: 'apply promo discount amount paid the rest is a discount note receipt cash gcash', img: 'd2-applied', alt: 'Groom + Protect applied with Amount Paid, A Discount, and the promo note filled in automatically',
+        text: <>Tap the promo button once. The app automatically subtracts the discount from <b>Amount Paid</b>, selects <b>A Discount</b>, and fills in <b>Why the Amount Differs</b> with a standard promo note (e.g. <b>DEC GROOM+PROTECT</b>). Choose <b>Paid With</b> (Cash, GCash, Card…) and tap <b>Paid & Check Out</b>. Tap the promo again if you need to remove it.</> },
+      { title: 'Spay, Neuter & Dental 50% Off (procedure only)', kw: 'spay neuter castration dental prophylaxis 50% off surgery anesthesia blood test', img: 'd3-surgery', alt: 'Take Payment for a surgery visit with Spay / Neuter / Dental 50% Off selected',
+        text: <>For the <b>50% Off Spay, Neuter & Dental Prophylaxis</b> promo (extended through December 31), tapping <b>Spay / Neuter / Dental · 50% Off Procedure</b> automatically takes 50% off the procedure line only. Blood tests, anesthesia, vaccines, and take-home medicines stay at full price.</> },
+      { title: 'Barkada Groom: 3rd pet 50% off (small–medium breeds only)', key: 'barkada', kw: 'barkada groom 3rd pet third pet 50% off multi pet small medium breed large',
+        text: <>When one owner brings <b>3 small–medium pets together on the same day</b>, check out Pets 1 and 2 at regular price and tap <b>Barkada Groom · 3rd Pet 50% Off</b> on the 3rd pet’s visit. If all 3 grooming items are billed on one visit, it automatically takes 50% off the lowest-priced small–medium grooming item. Large, XL, and Giant breeds are blocked automatically.</> },
+    ],
+    tips: [
+      <><b>One promo per visit:</b> Promos cannot be combined (for example, Barkada Groom cannot be stacked with Groom + Protect). Tapping another promo replaces the first one.</>,
+      <><b>Wed–Sun rule for Groom + Protect:</b> On Mondays and Tuesdays, the Groom + Protect button is disabled automatically with “Wed–Sun visits only.”</>,
+      <><b>Changed the items after tapping a promo?</b> If you add or remove an item in Take Payment, the discount and note update automatically so the total never goes out of sync.</>,
+      <><b>Automatic end date:</b> The December Promos box hides automatically after December 31, 2026.</>,
     ],
   },
 ]
