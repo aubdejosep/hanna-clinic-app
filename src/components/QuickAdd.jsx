@@ -5,6 +5,7 @@ import { api } from '../lib/api.js'
 import { useApi } from '../lib/useApi.js'
 import { prettyDay } from '../lib/format.js'
 import { isSize, sizeFor, sizeOptions } from '../../lib/sizing.js'
+import { evaluateDecemberPromos, isPromoWindow } from '../lib/promos.js'
 
 // Quick Add: one search for services and medicines, suggestions learned from the clinic's own
 // visits ("usually goes with"), Same as Last Visit, and sizes picked from the pet's weight.
@@ -130,7 +131,7 @@ function searchRows(c, find, species, rank) {
   return scored.sort((a, b) => b.score - a.score)
 }
 
-export function ServicePicker({ items, setItems, products, petId, appointmentId, existing = [], onWeightSaved, onTotal }) {
+export function ServicePicker({ items, setItems, products, petId, appointmentId, existing = [], onWeightSaved, onTotal, onResolved }) {
   const { data, error } = useApi(`services/picker${appointmentId ? `?appointmentId=${appointmentId}` : petId ? `?petId=${petId}` : ''}`)
   const c = useCatalog(data)
   const pet = data?.pet || null
@@ -148,7 +149,16 @@ export function ServicePicker({ items, setItems, products, petId, appointmentId,
     setItems((prev) => prev.map((it) => (it.serviceId && (it.auto || it.needsSize) ? serviceItem(c, c.sById[it.serviceId], null, weight, species) : it)))
   }, [weight, c]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { if (c) onTotal?.(items.reduce((n, it) => n + priceOf(c, it), 0)) }, [items, c]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!c) return
+    onTotal?.(items.reduce((n, it) => n + priceOf(c, it), 0))
+    onResolved?.(items.map((it) => ({
+      name: it.serviceId ? c.sById[it.serviceId]?.name || it.name || '' : it.productId ? c.pById[it.productId]?.name || it.name || '' : it.name || '',
+      detail: it.serviceId && it.variationId ? c.vById[it.variationId]?.v.name || '' : it.detail || '',
+      qty: it.qty || 1,
+      lineTotal: priceOf(c, it),
+    })))
+  }, [items, c]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const has = (it) => items.some((x) => sameItem(x, it)) || existing.some((x) => sameItem(x, it))
   const add = (list) => setItems((prev) => [...prev, ...list.filter((it) => it && !prev.some((x) => sameItem(x, it)) && !existing.some((x) => sameItem(x, it)))])
@@ -482,6 +492,7 @@ export function PaymentPanel({ appointmentId, onClose, onDone }) {
   const { data, error: loadError } = useApi(`appointments/${appointmentId}`)
   const a = data?.appointment
   const [picked, setPicked] = useState([])
+  const [resolvedPicked, setResolvedPicked] = useState([])
   const [extra, setExtra] = useState(0)
   const [method, setMethod] = useState('')
   const [amount, setAmount] = useState(null) // null: follows the total
@@ -489,17 +500,55 @@ export function PaymentPanel({ appointmentId, onClose, onDone }) {
   const [reference, setReference] = useState('')
   const [note, setNote] = useState('')
   const [rest, setRest] = useState('') // paid less than the total: 'owed' (balance) or 'discount'
+  const [promoId, setPromoId] = useState(null)
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState(null)
   const errors = error?.body?.errors || {}
   const paid = a?.paymentStatus === 'paid'
   const total = Math.round(((a?.due || 0) + extra) * 100) / 100
+  const showPromos = isPromoWindow(a?.day)
+  const allItems = useMemo(() => [...(a?.items || []), ...resolvedPicked], [a?.items, resolvedPicked])
+  const promos = useMemo(() => (showPromos ? evaluateDecemberPromos(a?.day, allItems) : []), [showPromos, a?.day, allItems])
+  const activePromo = promos.find((p) => p.id === promoId && p.eligible) || null
   const shownAmount = method === 'no_charge' ? '0' : amount ?? String(total)
   const differs = method && Number(shownAmount) !== total
   const short = differs && method !== 'no_charge' && Number(shownAmount) < total
   const owed = short && rest === 'owed'
   const change = method === 'cash' && Number(cash) > Number(shownAmount) ? Number(cash) - Number(shownAmount) : null
   const canCheckOut = a && a.status !== 'completed'
+
+  // Keep an active promo's discounted amount and note in sync if items are added or removed.
+  useEffect(() => {
+    if (!promoId) return
+    const match = promos.find((p) => p.id === promoId)
+    if (!match || !match.eligible) {
+      setPromoId(null)
+      setAmount(null)
+      setRest('')
+      setNote('')
+      return
+    }
+    const nextAmt = String(Math.max(0, Math.round((total - match.discount) * 100) / 100))
+    setAmount(nextAmt)
+    setRest('discount')
+    setNote(match.note)
+  }, [promoId, total, promos])
+
+  function togglePromo(p) {
+    if (promoId === p.id) {
+      setPromoId(null)
+      setAmount(null)
+      setRest('')
+      setNote('')
+      return
+    }
+    if (!p.eligible) return
+    setPromoId(p.id)
+    setAmount(String(Math.max(0, Math.round((total - p.discount) * 100) / 100)))
+    setRest('discount')
+    setNote(p.note)
+    if (method === 'no_charge') setMethod('')
+  }
 
   async function save(checkOut) {
     setBusy(checkOut ? 'out' : 'paid')
@@ -540,21 +589,49 @@ export function PaymentPanel({ appointmentId, onClose, onDone }) {
               ))}</ul>
             ) : <p className="field-hint" style={{ margin: 0 }}>Nothing yet. Add at least the main service below.</p>}
           </section>
-          {!paid && <ServicePicker items={picked} setItems={setPicked} products appointmentId={a.id} existing={a.items} onTotal={setExtra} />}
+          {!paid && <ServicePicker items={picked} setItems={setPicked} products appointmentId={a.id} existing={a.items} onTotal={setExtra} onResolved={setResolvedPicked} />}
           {!paid && (
             <section className="form-section pay-box">
               <div className="pay-total"><span className="label">Total</span><strong>{peso(total)}</strong></div>
+              {activePromo && (
+                <div className="pay-promo-net">
+                  <span>After {activePromo.label} (−{peso(activePromo.discount)})</span>
+                  <strong>{peso(Math.max(0, Math.round((total - activePromo.discount) * 100) / 100))}</strong>
+                </div>
+              )}
               {picked.length > 0 && <p className="field-hint" style={{ margin: 0 }}>Includes {picked.length} item{picked.length > 1 ? 's' : ''} added now. Items with no price on the list count as ₱0.</p>}
+              {showPromos && (
+                <div>
+                  <span className="field-label">December Promos</span>
+                  <div className="pay-promos" role="group" aria-label="December Promos">
+                    {promos.map((p) => {
+                      const on = activePromo?.id === p.id
+                      return (
+                        <button key={p.id} type="button" className="choice pay-promo" aria-pressed={on} disabled={!p.eligible} onClick={() => togglePromo(p)}>
+                          <span className="pay-promo-main">
+                            <strong>{p.label} · {p.summary}</strong>
+                            <span>{p.eligible ? p.hint : p.reason}</span>
+                          </span>
+                          {p.eligible && <span className="pay-promo-off">−{peso(p.discount)}</span>}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <p className="field-hint" style={{ margin: '6px 0 0' }}>
+                    {activePromo ? 'Promo applied as a discount. Tap it again to remove.' : 'Optional. One promo per visit (cannot be combined).'}
+                  </p>
+                </div>
+              )}
               <div>
                 <span className="field-label">Paid With</span>
                 <div className="chips pay-methods" role="radiogroup" aria-label="Paid With">
-                  {METHODS.map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={method === k} className="choice pay-method" onClick={() => setMethod(k)}>{l}</button>)}
+                  {METHODS.map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={method === k} className="choice pay-method" onClick={() => { setMethod(k); if (k === 'no_charge') setPromoId(null) }}>{l}</button>)}
                 </div>
                 {errors.method && <span className="field-error">{errors.method}</span>}
               </div>
               {method && method !== 'no_charge' && (
                 <div className="form-row">
-                  <Field label="Amount Paid (₱)" error={errors.amount}>{(f) => <input {...f} value={shownAmount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))} inputMode="decimal" />}</Field>
+                  <Field label="Amount Paid (₱)" error={errors.amount}>{(f) => <input {...f} value={shownAmount} onChange={(e) => { setPromoId(null); setAmount(e.target.value.replace(/[^\d.]/g, '')) }} inputMode="decimal" />}</Field>
                   {method === 'cash'
                     ? <Field label="Cash Received (₱)" optional hint={change != null ? `Change: ${peso(change)}` : undefined}>{(f) => <input {...f} value={cash} onChange={(e) => setCash(e.target.value.replace(/[^\d.]/g, ''))} inputMode="decimal" />}</Field>
                     : <Field label="Reference No." optional>{(f) => <input {...f} value={reference} onChange={(e) => setReference(e.target.value)} maxLength={60} />}</Field>}
@@ -564,7 +641,7 @@ export function PaymentPanel({ appointmentId, onClose, onDone }) {
                 <div>
                   <span className="field-label">The Rest ({peso(total - Number(shownAmount))}) Is</span>
                   <div className="chips" role="radiogroup" aria-label="The rest is">
-                    <button type="button" role="radio" aria-checked={rest === 'owed'} className="choice pay-method" onClick={() => setRest('owed')}>Owed (Balance)</button>
+                    <button type="button" role="radio" aria-checked={rest === 'owed'} className="choice pay-method" onClick={() => { setPromoId(null); setRest('owed') }}>Owed (Balance)</button>
                     <button type="button" role="radio" aria-checked={rest === 'discount'} className="choice pay-method" onClick={() => setRest('discount')}>A Discount</button>
                   </div>
                   {owed && <p className="field-hint" style={{ margin: '6px 0 0' }}>It goes on {a.owner?.name || 'the owner'}’s balance (Finances ▸ Balances) and shows on their page until it’s paid.</p>}
