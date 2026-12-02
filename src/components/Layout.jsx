@@ -104,11 +104,12 @@ function NavGroup({ group, pathname, staff, open, onToggle, mini, counts }) {
   )
 }
 
-function Brand() {
+function Brand({ clinicName }) {
   const logo = useLogo()
+  const name = clinicName || 'Clinic App'
   return (
-    <NavLink to="/" className="brand" aria-label="Hanna Pet Wellness Center: Dashboard" title="Dashboard">
-      <img src={logo} alt="Hanna Pet Wellness Center" width="96" height="96" />
+    <NavLink to="/" className="brand" aria-label={`${name}: Dashboard`} title="Dashboard">
+      <img src={logo} alt={name} width="96" height="96" />
     </NavLink>
   )
 }
@@ -189,7 +190,7 @@ function Shortcuts({ staff, compact }) {
   )
 }
 
-export default function Layout({ staff }) {
+export default function Layout({ staff, clinicName }) {
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
   const mobile = useMobile()
@@ -229,13 +230,13 @@ export default function Layout({ staff }) {
         <button type="button" className="icon-btn" onClick={() => setOpen(true)} aria-label="Open Menu" aria-expanded={open}>
           <Menu />
         </button>
-        <Brand />
+        <Brand clinicName={clinicName} />
         {mobile && <div className="topbar-bell"><Shortcuts staff={staff} compact /><OmniSearch mobile /><ReminderBell align="right" /></div>}
       </div>
 
       <nav className="sidebar" aria-label="Main" ref={navRef}>
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-          <Brand />
+          <Brand clinicName={clinicName} />
           {open && (
             <button type="button" className="icon-btn" onClick={() => setOpen(false)} aria-label="Close Menu">
               <X />

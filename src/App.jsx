@@ -36,7 +36,7 @@ import UserGuidePage from './pages/UserGuidePage.jsx'
 import CommissionsPage from './pages/CommissionsPage.jsx'
 import InboxPage from './pages/InboxPage.jsx'
 import MedicationsPage from './pages/MedicationsPage.jsx'
-import { applyDisplay } from './lib/theme.js'
+import { applyBrandColors, applyDisplay } from './lib/theme.js'
 import { setLogoVersion } from './lib/logo.js'
 import { setInboxSoundVersion } from './lib/inboxSound.js'
 import { CountPage, CountsPage, MovementsPage } from './pages/StockPages.jsx'
@@ -46,6 +46,8 @@ export default function App() {
   const { data, error, reload, setData } = useApi('me')
   // The person's theme and text size (Settings) follow their login to any device.
   useEffect(() => { if (data?.staff) applyDisplay(data.staff) }, [data?.staff?.theme, data?.staff?.textSize, JSON.stringify(data?.staff?.fonts || null)]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (data) applyBrandColors(data.brandColors, data.staff?.theme) }, [JSON.stringify(data?.brandColors || null), data?.staff?.theme]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (data?.clinicName) document.title = data.clinicName }, [data?.clinicName])
   useEffect(() => { if (data) setLogoVersion(data.logoVersion) }, [data?.logoVersion]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (data) setInboxSoundVersion(data.inboxSoundVersion) }, [data?.inboxSoundVersion]) // eslint-disable-line react-hooks/exhaustive-deps
   const [loggedOut, setLoggedOut] = useState(false)
@@ -74,7 +76,7 @@ export default function App() {
   return (
     <StaffContext.Provider value={data.staff}>
     <Routes>
-      <Route element={<Layout staff={data.staff} />}>
+      <Route element={<Layout staff={data.staff} clinicName={data.clinicName} />}>
         <Route index element={<Dashboard staff={data.staff} />} />
         <Route path="clients" element={<Clients />} />
         <Route path="clients/:id" element={<OwnerPage />} />
@@ -99,7 +101,7 @@ export default function App() {
         <Route path="inventory/counts/:id" element={<CountPage />} />
         <Route path="content" element={<ContentPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
-        <Route path="settings" element={<SettingsPage onStaff={(staff) => setData({ ...data, staff })} />} />
+        <Route path="settings" element={<SettingsPage onStaff={(staff) => setData({ ...data, staff })} brandColors={data.brandColors} onBrandColors={(brandColors) => setData({ ...data, brandColors })} />} />
         <Route path="settings/messages" element={<MessagesSettingsPage />} />
         <Route path="devices" element={<DevicesPage />} />
         <Route path="finances/balances" element={<BalancesPage />} />

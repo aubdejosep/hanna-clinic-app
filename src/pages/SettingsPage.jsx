@@ -1,8 +1,8 @@
 // Account ▸ Settings: this person's theme and text size (saved to their login, so they follow them to
 // any device), and their password.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
-import { CaseSensitive, Check, ImageUp, KeyRound, Palette, Play, RotateCcw, Type, Upload, Volume2 } from 'lucide-react'
+import { CaseSensitive, Check, ImageUp, KeyRound, Paintbrush, Palette, Play, RotateCcw, TriangleAlert, Type, Upload, Volume2 } from 'lucide-react'
 import { PageHead, useToast } from '../components/ui.jsx'
 import AccountPanel from '../components/AccountPanel.jsx'
 import { api } from '../lib/api.js'
@@ -10,8 +10,9 @@ import { canManage, useStaff } from '../lib/staff.js'
 import { setLogoVersion, useLogo } from '../lib/logo.js'
 import { DEFAULT_INBOX_SOUND, setInboxSoundVersion, useInboxSound } from '../lib/inboxSound.js'
 import LogoCropper from '../components/LogoCropper.jsx'
-import { THEMES, TEXT_SIZES, applyDisplay } from '../lib/theme.js'
+import { THEMES, TEXT_SIZES, applyBrandColors, applyDisplay } from '../lib/theme.js'
 import { DEFAULT_FONTS, FONTS, FONT_PARTS, MENU_WEIGHTS, cleanFonts } from '../../lib/fonts.js'
+import { BRAND_AREAS, BRAND_PRESETS, DEFAULT_BRAND_COLORS, contrastWarnings, normalizeHex } from '../../lib/brandColors.js'
 
 const FONT_STACK = { heros: 'var(--stack-heros)', montserrat: 'var(--stack-montserrat)', system: 'var(--stack-system)' }
 // The gym app's look: Montserrat headings, the system font (Segoe UI) everywhere else, a regular-weight menu.
@@ -137,6 +138,169 @@ function InboxSound() {
   )
 }
 
+// Owners and admins: clinic-wide UI area colours (sidebar, buttons, page, cards, headings, text, accent).
+function ClinicColors({ saved, theme, onSaved }) {
+  const toast = useToast()
+  const base = saved || DEFAULT_BRAND_COLORS
+  const [draft, setDraft] = useState(base)
+  const [hexDraft, setHexDraft] = useState(base)
+  const [busy, setBusy] = useState(false)
+  const dirty = BRAND_AREAS.some((a) => draft[a.key] !== base[a.key])
+  const warnings = contrastWarnings(draft)
+
+  useEffect(() => {
+    const next = saved || DEFAULT_BRAND_COLORS
+    setDraft(next)
+    setHexDraft(next)
+  }, [JSON.stringify(saved || null)]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Live preview while tweaking; reverts cleanly if the user leaves without saving.
+  useEffect(() => {
+    if (dirty) applyBrandColors(draft, theme, { persist: false })
+    return () => { if (dirty) applyBrandColors(saved, theme, { persist: false }) }
+  }, [dirty, JSON.stringify(draft), JSON.stringify(saved || null), theme]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  function setArea(key, hex) {
+    setHexDraft((h) => ({ ...h, [key]: hex }))
+    const clean = normalizeHex(hex)
+    if (clean) setDraft((d) => ({ ...d, [key]: clean }))
+  }
+
+  function pickPreset(colors) {
+    setDraft({ ...colors })
+    setHexDraft({ ...colors })
+  }
+
+  function cancel() {
+    setDraft(base)
+    setHexDraft(base)
+    applyBrandColors(saved, theme, { persist: false })
+  }
+
+  async function saveColors() {
+    setBusy(true)
+    try {
+      const res = await api('settings/colors', { method: 'PUT', body: draft })
+      applyBrandColors(res.brandColors, theme)
+      onSaved?.(res.brandColors)
+      toast('Clinic colours updated for everyone')
+    } catch (err) {
+      toast(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function resetColors() {
+    setBusy(true)
+    try {
+      await api('settings/colors', { method: 'DELETE' })
+      applyBrandColors(null, theme)
+      onSaved?.(null)
+      toast('Clinic colours back to the default')
+    } catch (err) {
+      toast(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="card">
+      <div className="card-head">
+        <div className="settings-head">
+          <span className="settings-icon"><Paintbrush aria-hidden /></span>
+          <div>
+            <h2>Clinic Colors</h2>
+            <p>Customise each area of the app for everyone on the Clinic Brand Colors theme. Owners and admins only.</p>
+          </div>
+        </div>
+      </div>
+      <div className="card-pad stack" style={{ gap: 16 }}>
+        <div className="stack" style={{ gap: 8 }}>
+          <span className="label">Quick Presets</span>
+          <div className="color-presets">
+            {BRAND_PRESETS.map((p) => {
+              const active = BRAND_AREAS.every((a) => draft[a.key] === p.colors[a.key])
+              return (
+                <button key={p.key} type="button" className={`color-preset ${active ? 'is-active' : ''}`} onClick={() => pickPreset(p.colors)} disabled={busy}>
+                  <span className="color-dots" aria-hidden>
+                    <i style={{ background: p.colors.sidebar }} />
+                    <i style={{ background: p.colors.primary }} />
+                    <i style={{ background: p.colors.page }} />
+                    <i style={{ background: p.colors.accent }} />
+                  </span>
+                  <span>{p.label}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <div className="color-grid">
+          {BRAND_AREAS.map((a) => (
+            <div key={a.key} className="color-area">
+              <div className="color-area-head">
+                <strong>{a.label}</strong>
+              </div>
+              <div className="color-inputs">
+                <input
+                  type="color"
+                  aria-label={`${a.label} colour picker`}
+                  value={draft[a.key]}
+                  onChange={(e) => setArea(a.key, e.target.value)}
+                  disabled={busy}
+                />
+                <input
+                  type="text"
+                  aria-label={`${a.label} hex code`}
+                  value={hexDraft[a.key]}
+                  maxLength={7}
+                  onChange={(e) => setArea(a.key, e.target.value)}
+                  onBlur={() => setHexDraft((h) => ({ ...h, [a.key]: draft[a.key] }))}
+                  disabled={busy}
+                />
+              </div>
+              <span className="cell-sub">{a.hint}</span>
+            </div>
+          ))}
+        </div>
+
+        {warnings.length > 0 && (
+          <div className="color-warn" role="status">
+            <TriangleAlert size={16} aria-hidden />
+            <div>
+              <strong>Readability Check:</strong> {warnings.join(' ')}
+            </div>
+          </div>
+        )}
+
+        {theme && theme !== 'brand' && (
+          <p className="field-hint" style={{ margin: 0 }}>
+            You are currently viewing the <strong>{THEMES.find((t) => t.key === theme)?.label}</strong> theme. Switch to <strong>Clinic Brand Colors</strong> above to preview all area changes live.
+          </p>
+        )}
+
+        <div className="inline-row">
+          <button type="button" className="btn" onClick={saveColors} disabled={busy || !dirty}>
+            {busy ? 'Saving…' : 'Save for Everyone'}
+          </button>
+          {dirty && (
+            <button type="button" className="btn btn-quiet" onClick={cancel} disabled={busy}>
+              Cancel Preview
+            </button>
+          )}
+          {saved && (
+            <button type="button" className="text-btn" onClick={resetColors} disabled={busy}>
+              <RotateCcw size={14} aria-hidden /> Reset to Default Colors
+            </button>
+          )}
+        </div>
+      </div>
+    </section>
+  )
+}
+
 // My Settings | Messages (owners and admins), above both pages.
 export function SettingsTabs() {
   const staff = useStaff()
@@ -149,7 +313,7 @@ export function SettingsTabs() {
   )
 }
 
-export default function SettingsPage({ onStaff }) {
+export default function SettingsPage({ onStaff, brandColors, onBrandColors }) {
   const staff = useStaff()
   const toast = useToast()
   const [display, setDisplay] = useState({ theme: staff.theme || 'brand', textSize: staff.textSize || 'standard', fonts: cleanFonts(staff.fonts) })
@@ -159,6 +323,7 @@ export default function SettingsPage({ onStaff }) {
     const next = { ...display, ...patch }
     setDisplay(next)
     applyDisplay(next) // shows straight away
+    applyBrandColors(brandColors, next.theme)
     try {
       await api('me/settings', { method: 'PATCH', body: patch })
       onStaff?.({ ...staff, ...next })
@@ -166,6 +331,7 @@ export default function SettingsPage({ onStaff }) {
     } catch (err) {
       setDisplay(prev)
       applyDisplay(prev)
+      applyBrandColors(brandColors, prev.theme)
       toast(err.message)
     }
   }
@@ -230,6 +396,7 @@ export default function SettingsPage({ onStaff }) {
           </div>
         </section>
         {canManage(staff) && <ClinicLogo />}
+        {canManage(staff) && <ClinicColors saved={brandColors} theme={display.theme} onSaved={onBrandColors} />}
         {canManage(staff) && <InboxSound />}
         <section className="card">
           <div className="card-head">
