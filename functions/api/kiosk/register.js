@@ -71,8 +71,8 @@ export async function onRequestPost({ request, env }) {
   let owner
   for (let attempt = 0; attempt < 2 && !owner; attempt++) {
     try {
-      owner = await env.DB.prepare(`INSERT INTO owners (customer_no, full_name, mobile, email, messenger, address, reminders_opt_in, source, review_flags)
-        VALUES (?, ?, ?, ?, ?, ?, 1, 'walk_in', ?) RETURNING id, customer_no`)
+      owner = await env.DB.prepare(`INSERT INTO owners (customer_no, full_name, mobile, email, messenger, address, reminders_opt_in, marketing_consent, source, review_flags)
+        VALUES (?, ?, ?, ?, ?, ?, 1, 1, 'walk_in', ?) RETURNING id, customer_no`)
         .bind(await nextCustomerNo(env), `${first} ${last}`, mobile, email || null, clean(o.messenger, 200) || null, address, JSON.stringify(flags)).first()
     } catch (err) {
       if (attempt === 0 && /UNIQUE.*customer_no/i.test(String(err))) continue

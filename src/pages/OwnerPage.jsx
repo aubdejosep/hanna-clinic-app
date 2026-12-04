@@ -149,6 +149,7 @@ export default function OwnerPage() {
             <div className="fact"><span className="label">Messenger</span><span className="fact-value">{o.messenger || '—'}</span></div>
             <div className="fact"><span className="label">Address</span><span className="fact-value">{o.address || '—'}</span></div>
             <div className="fact"><span className="label">Reminders</span><span className="fact-value">{o.remindersOptIn ? (o.mobile ? 'On (SMS)' : 'On, but no mobile on file') : 'Off'}</span></div>
+            <div className="fact"><span className="label">Promos &amp; Offers</span><span className="fact-value">{o.marketingConsent ? 'On' : 'Opted out'}</span></div>
             <div className="fact">
               <span className="label">Facebook Feature</span>
               <span className="fact-value">

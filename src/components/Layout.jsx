@@ -24,6 +24,7 @@ const NAV = [
     { to: '/clinic/staff', label: 'Staff', owners: true },
     { to: '/clinic/services', label: 'Services' },
     { to: '/clinic/vetassist', label: 'Import', owners: true },
+    { to: '/clinic/campaigns', label: 'Campaigns', owners: true },
     { to: '/clinic/sms-logs', label: 'SMS', owners: true },
     { to: '/clinic/backups', label: 'Backups', owners: true },
     { to: '/content', label: 'Content' },

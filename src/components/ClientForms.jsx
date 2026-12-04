@@ -61,6 +61,10 @@ function OwnerFields({ value, set, errors }) {
         <input type="checkbox" checked={value.remindersOptIn} onChange={(e) => set({ remindersOptIn: e.target.checked })} />
         <span>Send appointment reminders to this owner</span>
       </label>
+      <label className="check">
+        <input type="checkbox" checked={!!value.marketingConsent} onChange={(e) => set({ marketingConsent: e.target.checked })} />
+        <span>Send clinic promos and offers (SMS / Email)</span>
+      </label>
     </>
   )
 }
@@ -135,7 +139,7 @@ function fieldErrors(err, prefix = '') {
 
 // --- Register a new owner, with one or more pets ---
 export function RegisterPanel({ onClose, onDone }) {
-  const [owner, setOwner] = useState({ name: '', mobile: '', email: '', additionalOwner: '', messenger: '', address: '', socialFeature: null, remindersOptIn: true })
+  const [owner, setOwner] = useState({ name: '', mobile: '', email: '', additionalOwner: '', messenger: '', address: '', socialFeature: null, remindersOptIn: true, marketingConsent: true })
   const [pets, setPets] = useState([blankPet()])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -218,6 +222,7 @@ export function EditOwnerPanel({ owner, onClose, onDone }) {
     additionalOwner: owner.additionalOwner || '', messenger: owner.messenger || '', address: owner.address || '',
     socialFeature: owner.socialFeature || null,
     remindersOptIn: owner.remindersOptIn,
+    marketingConsent: owner.marketingConsent,
   })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)

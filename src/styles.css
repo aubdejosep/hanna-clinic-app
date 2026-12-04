@@ -2381,4 +2381,48 @@ td .sms-ref { display: block; white-space: nowrap; font-variant-numeric: tabular
   background: var(--apricot-tint); border: 1px solid var(--apricot); font-size: var(--fs-small); color: var(--heading);
 }
 .color-warn svg { flex: none; margin-top: 2px; }
+/* Clinic Operations ▸ Campaigns */
+.camp-templates { display: flex; flex-wrap: wrap; gap: 8px; }
+.camp-list { display: grid; }
+.camp-item { border-top: 1px solid var(--border); }
+.camp-item-row {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 16px 20px; background: transparent; border: 0; text-align: left; cursor: pointer;
+  color: var(--text); font: inherit; transition: background var(--ease);
+}
+.camp-item-row:hover { background: var(--surface-alt); }
+.camp-item-main { display: grid; gap: 4px; min-width: 0; }
+.camp-item-main strong { color: var(--heading); }
+.camp-item-metrics { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: var(--fs-small); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.camp-item-metrics strong { color: var(--heading); }
+.camp-rev strong { color: var(--heading); }
+.camp-detail { padding: 0 20px 18px; border-top: 1px dashed var(--border); background: var(--surface-alt); }
+.camp-detail-copy { margin: 12px 0 8px; font-size: var(--fs-small); }
+.camp-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.camp-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.camp-summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface-alt); border: 1px solid var(--border);
+  font-size: var(--fs-small);
+}
+.camp-summary strong { color: var(--heading); }
+.camp-table-wrap { max-height: 420px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.camp-row-warn { background: var(--apricot-tint); }
+.camp-preview-box { padding: 14px; border-radius: var(--radius-sm); background: var(--surface-alt); border: 1px solid var(--border); display: grid; gap: 10px; }
+.camp-sms-bubble { padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border-strong); font-size: var(--fs-small); white-space: pre-wrap; }
+.camp-email-preview { padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border-strong); font-size: var(--fs-small); }
+.camp-test-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-alt); }
+.camp-test-bar input { flex: 1 1 180px; height: 38px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-field); background: var(--surface); color: var(--heading); font: inherit; font-size: var(--fs-small); }
+.camp-confirm {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  padding: 14px 16px; border-radius: var(--radius-sm); background: var(--teal-tint); border: 1px solid var(--teal);
+  font-size: var(--fs-small);
+}
+.camp-confirm h3 { color: var(--heading); }
+.alert-danger { background: var(--red-tint); border-color: var(--red); color: var(--red); }
+.btn-link { background: none; border: 0; padding: 0; color: var(--teal-deep); font: inherit; font-size: var(--fs-small); font-weight: 600; cursor: pointer; text-decoration: underline; }
+@media (max-width: 960px) {
+  .camp-grid-4, .camp-grid-3 { grid-template-columns: 1fr; }
+  .camp-item-row { flex-direction: column; align-items: flex-start; }
+}
 
