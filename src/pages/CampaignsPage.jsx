@@ -529,7 +529,11 @@ function CampaignBuilder({ meta, onCancel, onLaunched }) {
               <div style={{ fontWeight: 700, color: 'var(--heading)', marginBottom: 4 }}>Subject: {sampleEmailSubject || '—'}</div>
               <div>Hi {sampleRendered.first},</div>
               <p style={{ margin: '8px 0' }}>{sampleEmailIntro || 'Enter email wording above…'}</p>
-              <span className="cell-sub">Includes Book Online link (hannapetwellnesscenter.com/book), clinic footer, and Messenger opt-out note.</span>
+              <span className="cell-sub">
+                {segment === 'barkada_groom' || (smsText && !/\/book\b/i.test(smsText))
+                  ? 'Includes clinic phone (0916 415 8426), Messenger button (m.me/HannaPetWellness), clinic footer, and opt-out note.'
+                  : 'Includes Book Online link (hannapetwellnesscenter.com/book), clinic footer, and Messenger opt-out note.'}
+              </span>
             </div>
           )}
         </div>
