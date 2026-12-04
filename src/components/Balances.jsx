@@ -13,7 +13,7 @@ import { useCheckIns } from '../lib/checkin-alert.js'
 
 const TYPE_LABEL = { unpaid: 'Not paid', owed: 'Part paid', invoice: 'Old system', ledger: 'Receipt balance' }
 
-export function BalanceItems({ items, onChanged, inline = false }) {
+export function BalanceItems({ items, onChanged, inline = false, hideDate = false }) {
   const staff = useStaff()
   const [panel, setPanel] = useState(null) // {pay|clear, item}
   const showItemAmount = !inline || items.length > 1
@@ -25,7 +25,7 @@ export function BalanceItems({ items, onChanged, inline = false }) {
             <span className="balance-what">
               {showItemAmount && <strong>{peso(i.left)}</strong>}
               <span className={showItemAmount ? 'cell-sub' : 'balance-desc'}>
-                {i.label}{i.petName ? ` · ${i.petName}` : ''}{i.day ? ` · since ${prettyDay(i.day)}` : ''}{i.paid ? ` · ${peso(i.paid)} of ${peso(i.total)} paid` : ''}
+                {i.label}{i.petName ? ` · ${i.petName}` : ''}{!hideDate && i.day ? ` · since ${prettyDay(i.day)}` : ''}{i.paid ? ` · ${peso(i.paid)} of ${peso(i.total)} paid` : ''}
               </span>
             </span>
             <span className="badge badge-soft">{TYPE_LABEL[i.type]}</span>

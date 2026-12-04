@@ -1611,9 +1611,10 @@ button.content-flag:disabled { cursor: default; }
 .balance-desc { font-size: var(--fs-small); color: var(--text); }
 .balances-table td { vertical-align: top; }
 @media (min-width: 641px) {
-  .balances-owner { width: 22%; min-width: 180px; }
-  .balances-total { width: 14%; min-width: 120px; }
-  .balances-inline-cell { width: 64%; }
+  .balances-owner { width: 20%; min-width: 170px; }
+  .balances-date { width: 12%; min-width: 115px; }
+  .balances-total { width: 12%; min-width: 115px; }
+  .balances-inline-cell { width: 56%; }
 }
 .row-click { cursor: pointer; }
 .tx-filters { flex-wrap: wrap; align-items: end; }
