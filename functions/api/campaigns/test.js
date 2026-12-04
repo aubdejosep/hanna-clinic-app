@@ -38,7 +38,7 @@ export async function onRequestPost({ request, env, data }) {
   }
   if (wantEmail) {
     if (!rendered.emailSubject || !rendered.emailIntro) return fail(400, 'Enter both an email subject and message first.')
-    const useBookLink = body.segment !== 'barkada_groom' && (!body.smsText || /\/book\b/i.test(body.smsText))
+    const useBookLink = !['barkada_groom', 'grooming_comeback'].includes(body.segment) && (!body.smsText || /\/book\b/i.test(body.smsText))
     const mail = buildCampaignEmail({ subject: `[TEST] ${rendered.emailSubject}`, intro: rendered.emailIntro, firstName: rendered.firstName, pets: rendered.petText, useBookLink })
     const res = await sendEmail(env, { to: email, ...mail })
     out.email = { id: res.id, to: email, subject: mail.subject }
