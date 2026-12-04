@@ -1604,6 +1604,17 @@ button.content-flag:disabled { cursor: default; }
 .balance-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .balance-detail { background: var(--surface-alt); padding: 10px 0 !important; }
 .balance-detail .balance-items { padding: 0 12px; }
+.balance-items.is-inline { padding: 0; gap: 6px; }
+.balance-items.is-inline li { padding: 6px 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; }
+.balance-items.is-inline li:first-child { padding-top: 0; }
+.balance-items.is-inline li:last-child { padding-bottom: 0; border-bottom: 0; }
+.balance-desc { font-size: var(--fs-small); color: var(--text); }
+.balances-table td { vertical-align: top; }
+@media (min-width: 641px) {
+  .balances-owner { width: 22%; min-width: 180px; }
+  .balances-total { width: 14%; min-width: 120px; }
+  .balances-inline-cell { width: 64%; }
+}
 .row-click { cursor: pointer; }
 .tx-filters { flex-wrap: wrap; align-items: end; }
 .tx-filters .field { min-width: 150px; }

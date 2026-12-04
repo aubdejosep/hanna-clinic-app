@@ -1,8 +1,8 @@
 // Finances ▸ Balances (every staff member): who still owes the clinic, biggest first, with what each item
 // is and the last time they paid. Cleared: the latest payments against balances, and clears.
-import { Fragment, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ChevronDown, ChevronRight, Search, Wallet } from 'lucide-react'
+import { Search, Wallet } from 'lucide-react'
 import { Empty, ErrorNote, PageHead, PawLoader } from '../components/ui.jsx'
 import { BalanceItems } from '../components/Balances.jsx'
 import { METHODS, peso } from '../components/QuickAdd.jsx'
@@ -14,32 +14,36 @@ const METHOD_LABEL = Object.fromEntries(METHODS)
 function Open() {
   const { data, error, reload } = useApi('balances')
   const [q, setQ] = useState('')
-  const [open, setOpen] = useState(null)
-  const list = useMemo(() => (data?.owners || []).filter((o) => !q.trim() || `${o.name} ${o.customerNo} ${o.mobile || ''}`.toLowerCase().includes(q.trim().toLowerCase())), [data, q])
+  const list = useMemo(() => (data?.owners || []).filter((o) => !q.trim() || `${o.name} ${o.customerNo} ${o.mobile || ''} ${o.items.map((i) => `${i.label} ${i.petName || ''}`).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase())), [data, q])
   if (error) return <ErrorNote error={error} />
   if (!data) return <PawLoader label="Adding up balances…" />
   if (!data.owners.length) return <Empty icon={Wallet} title="No open balances" text="When a visit is paid in part, checked out without a payment, a receipt has a balance, or an old-system invoice is unpaid, the owner shows here." />
   return (
     <>
       <div className="toolbar">
-        <div className="search"><Search aria-hidden /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search owner, customer no. or mobile" aria-label="Search balances" /></div>
+        <div className="search"><Search aria-hidden /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search owner, customer no., mobile or invoice" aria-label="Search balances" /></div>
         <span className="cell-sub" style={{ display: 'inline' }}>{data.owners.length} owner{data.owners.length > 1 ? 's' : ''} owe <strong>{peso(data.total)}</strong> in all</span>
       </div>
-      <table className="table">
-        <thead><tr><th>Owner</th><th>Mobile</th><th className="num">Items</th><th className="num">Balance</th><th className="hide-sm">Last Payment</th><th aria-label="Details" /></tr></thead>
+      <table className="table balances-table">
+        <thead><tr><th>Owner</th><th className="num">Balance</th><th>Details &amp; Actions</th></tr></thead>
         <tbody>
           {list.map((o) => (
-            <Fragment key={o.id}>
-              <tr className="row-click" onClick={() => setOpen(open === o.id ? null : o.id)}>
-                <td><Link className="row-link" to={`/clients/${o.id}`} onClick={(e) => e.stopPropagation()}><strong>{o.name}</strong></Link><span className="cell-sub">{o.customerNo}</span></td>
-                <td data-label="Mobile" className="nowrap">{o.mobile ? <a href={`tel:${o.mobile.replace(/\s/g, '')}`} onClick={(e) => e.stopPropagation()}>{o.mobile}</a> : '—'}</td>
-                <td className="num" data-label="Items">{o.items.length}</td>
-                <td className="num" data-label="Balance"><strong>{peso(o.total)}</strong></td>
-                <td className="hide-sm nowrap">{o.lastPayment ? prettyDay(o.lastPayment) : 'None on record'}</td>
-                <td className="num">{open === o.id ? <ChevronDown size={16} aria-label="Hide" /> : <ChevronRight size={16} aria-label="Show" />}</td>
-              </tr>
-              {open === o.id && <tr className="no-hover"><td colSpan={6} className="balance-detail"><BalanceItems items={o.items} onChanged={reload} /></td></tr>}
-            </Fragment>
+            <tr key={o.id} className="no-hover">
+              <td className="balances-owner">
+                <Link className="row-link" to={`/clients/${o.id}`}><strong>{o.name}</strong></Link>
+                <span className="cell-sub">
+                  {o.customerNo}
+                  {o.mobile && <> · <a href={`tel:${o.mobile.replace(/\s/g, '')}`}>{o.mobile}</a></>}
+                </span>
+              </td>
+              <td className="num nowrap balances-total" data-label="Balance">
+                <strong>{peso(o.total)}</strong>
+                <span className="cell-sub">{o.lastPayment ? `Last paid ${prettyDay(o.lastPayment)}` : 'No payments yet'}</span>
+              </td>
+              <td data-label="Details" className="balances-inline-cell">
+                <BalanceItems items={o.items} onChanged={reload} inline />
+              </td>
+            </tr>
           ))}
         </tbody>
       </table>
