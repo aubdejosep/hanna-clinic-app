@@ -332,14 +332,14 @@ export default function ClinicProfilePage() {
     setData(res)
     toast(`${label} saved`)
   }
-  const crumbs = [{ label: 'Clinic Operations' }, { label: 'Clinic Profile' }]
+  const crumbs = [{ label: 'Clinic' }, { label: 'Profile' }]
 
-  if (error) return <><PageHead crumbs={crumbs} title="Clinic Profile" /><ErrorNote error={error} /></>
+  if (error) return <><PageHead crumbs={crumbs} title="Profile" /><ErrorNote error={error} /></>
   if (!c) return <><PageHead crumbs={crumbs} title=" " /><PawLoader label="Loading the clinic profile…" /></>
 
   return (
     <div className="profile-page">
-      <nav className="crumbs" aria-label="Breadcrumb"><span>Clinic Operations</span> › <span aria-current="page">Clinic Profile</span></nav>
+      <nav className="crumbs" aria-label="Breadcrumb"><span>Clinic</span> › <span aria-current="page">Profile</span></nav>
       <header className="clinic-header">
         <img src={logo} alt="" width="64" height="64" />
         <div><h1>{c.name}</h1><p>{c.tagline}</p></div>

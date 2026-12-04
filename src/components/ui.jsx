@@ -6,21 +6,28 @@ import { REVIEW_LABELS, SOCIAL_FEATURE_LABELS } from '../lib/labels.js'
 import { prettyDay } from '../lib/format.js'
 
 // Where a section's name in the breadcrumb goes: the section's first page, as in the menu.
+// Keeps legacy keys as aliases so older references never lose their link.
 const SECTION_LINKS = {
-  Dashboard: '/', 'Clinic Operations': '/clinic/profile', Appointments: '/appointments', 'Client Portal': '/clients',
-  'Medical Records': '/records', 'Smart Prescription': '/prescription/medications', Inventory: '/inventory',
+  'Board/Overview': '/', Dashboard: '/',
+  Clinic: '/clinic/profile', 'Clinic Operations': '/clinic/profile',
+  Appointments: '/appointments',
+  Clients: '/clients', 'Client Portal': '/clients',
+  'Medical Records': '/records',
+  Prescriptions: '/prescription/medications', 'Smart Prescription': '/prescription/medications',
+  Inventory: '/inventory',
   Finances: '/finances/balances', Content: '/content', Account: '/settings',
 }
 
-// The clickable trail ("Dashboard > Smart Prescription > Medication List"). On a computer it sits in the
-// top bar (Layout's #crumb-slot), like the old system; on a phone, above the page title.
+// The clickable trail ("Board/Overview > Prescriptions > Medication List"). On a computer it sits in the
+// top bar (Layout's #crumb-slot); on a phone, above the page title.
 function Crumbs({ crumbs, title }) {
   const [slot, setSlot] = useState(null)
   useEffect(() => { setSlot(document.getElementById('crumb-slot')) }, [])
-  const base = crumbs?.length ? crumbs : title && title !== 'Clinic Dashboard' && String(title).trim() ? [{ label: title }] : []
-  const list = [...(base[0]?.label === 'Dashboard' ? [] : [{ label: 'Dashboard', to: '/' }]), ...base]
+  const isHome = title === 'Board/Overview' || title === 'Clinic Dashboard'
+  const base = crumbs?.length ? crumbs : title && !isHome && String(title).trim() ? [{ label: title }] : []
+  const list = [...(base[0]?.label === 'Board/Overview' || base[0]?.label === 'Dashboard' ? [] : [{ label: 'Board/Overview', to: '/' }]), ...base]
     .map((c, i, all) => (i < all.length - 1 && !c.to && SECTION_LINKS[c.label] ? { ...c, to: SECTION_LINKS[c.label] } : c))
-  if (!base.length && title !== 'Clinic Dashboard') return null
+  if (!base.length && !isHome) return null
   const nav = (
     <nav className="crumbs" aria-label="Breadcrumb">
       {list.map((c, i) => (

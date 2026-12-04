@@ -80,7 +80,7 @@ export default function StaffPage() {
   const active = (data?.staff || []).filter((s) => s.active).length
   return (
     <>
-      <PageHead crumbs={[{ label: 'Clinic Operations' }, { label: 'Staff' }]} title="Manage Staff" intro="View, register and manage the people who work at the clinic.">
+      <PageHead crumbs={[{ label: 'Clinic' }, { label: 'Staff' }]} title="Manage Staff" intro="View, register and manage the people who work at the clinic.">
         <button type="button" className="btn" onClick={() => setPanel({ staff: null })}><UserPlus aria-hidden /> Add Staff</button>
       </PageHead>
       <ErrorNote error={error} />

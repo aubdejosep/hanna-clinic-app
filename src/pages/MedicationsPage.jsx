@@ -147,7 +147,7 @@ export default function MedicationsPage() {
   }
   return (
     <>
-      <PageHead crumbs={[{ label: 'Smart Prescription' }, { label: 'Medication List' }]} title="Medication List" intro="Medicines with their details, variations and dosages.">
+      <PageHead crumbs={[{ label: 'Prescriptions' }, { label: 'Medication List' }]} title="Medication List" intro="Medicines with their details, variations and dosages.">
         <div className="head-actions">
           {canManage(staff) && <button type="button" className="btn btn-quiet" onClick={() => setImporting(true)}><FolderUp aria-hidden /> Import from Old System</button>}
           {canEditMeds(staff) && <button type="button" className="btn" onClick={() => navigate(`/prescription/medications/new${params.toString() ? `?${params}` : ''}`)}><Plus aria-hidden /> Add Medication</button>}

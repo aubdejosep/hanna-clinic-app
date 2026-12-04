@@ -258,7 +258,7 @@ export default function Dashboard() {
   const set = (patch) => setParams((p) => { const n = new URLSearchParams(p); Object.entries(patch).forEach(([k, v]) => (v ? n.set(k, v) : n.delete(k))); return n }, { replace: true })
   return (
     <>
-      <PageHead title="Clinic Dashboard" intro={view === 'overview' ? `How the clinic is doing${owner ? '' : ', in counts'}.` : 'Today in the clinic, station by station.'}>
+      <PageHead title="Board/Overview" intro={view === 'overview' ? `How the clinic is doing${owner ? '' : ', in counts'}.` : 'Today in the clinic, station by station.'}>
         <div className="head-actions">
           {view === 'board' && <ReaderSwitch />}
           <Link className="btn btn-quiet" to="/clients?new=1"><UserPlus aria-hidden /> Register Owner</Link>

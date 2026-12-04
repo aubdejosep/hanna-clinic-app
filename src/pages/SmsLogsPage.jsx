@@ -43,7 +43,7 @@ export default function SmsLogsPage() {
   }, [range, page]) // eslint-disable-line react-hooks/exhaustive-deps
   const totals = data?.totals
   const n = (k) => (!totals ? '—' : `${totals[k].toLocaleString('en-PH')}${totals.capped && k === 'total' ? '+' : ''}`)
-  const head = <PageHead crumbs={[{ label: 'Clinic Operations' }, { label: 'SMS Logs' }]} title="SMS Logs" intro="Every text sent to clients from HANNAPETVET: booking and cancellation texts from the website, day-before reminders and tests. The wording is in Account ▸ Settings ▸ Messages." />
+  const head = <PageHead crumbs={[{ label: 'Clinic' }, { label: 'SMS' }]} title="SMS" intro="Every text sent to clients from HANNAPETVET: booking and cancellation texts from the website, day-before reminders and tests. The wording is in Account ▸ Settings ▸ Messages." />
   if (!canManage(staff)) return <>{head}<ErrorNote error={new Error('Only an owner or admin can open the SMS logs.')} /></>
   return (
     <>

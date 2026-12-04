@@ -34,7 +34,7 @@ export default function CustomerAnalyticsPage() {
   const t = d?.tiles
   return (
     <>
-      <PageHead crumbs={[{ label: 'Client Portal' }, { label: 'Customer Analytics' }]} title="Customer Analytics" intro="Who joins, who comes back, and who to win back. Spending counts payments taken in the app." />
+      <PageHead crumbs={[{ label: 'Clients' }, { label: 'Customer Analytics' }]} title="Customer Analytics" intro="Who joins, who comes back, and who to win back. Spending counts payments taken in the app." />
       <div className="toolbar overview-bar" style={{ padding: 0, marginBottom: 16 }}>
         <div className="tabs" role="group" aria-label="Period">
           {RANGES.map(([k, l]) => <button key={k} type="button" className="tab" aria-pressed={range === k} onClick={() => setParams(k === 'mtd' ? {} : { range: k }, { replace: true })}>{l}</button>)}

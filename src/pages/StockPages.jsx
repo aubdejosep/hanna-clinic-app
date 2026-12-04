@@ -25,7 +25,7 @@ export function MovementsPage() {
   const { data, error, loading } = useApi(`inventory/movements${query({ kind, from, to, q: params.get('q') || '', page, productId: params.get('productId') || '' })}`)
   return (
     <>
-      <PageHead crumbs={[{ label: 'Inventory' }, { label: 'Stock Movements' }]} title="Stock Movements" intro="Every change to stock, newest first: what, how many, why, and who. Nothing here can be edited or deleted." />
+      <PageHead crumbs={[{ label: 'Inventory' }, { label: 'Changelog' }]} title="Changelog" intro="Every change to stock, newest first: what, how many, why, and who. Nothing here can be edited or deleted." />
       <section className="card">
         <div className="toolbar">
           <div className="search">

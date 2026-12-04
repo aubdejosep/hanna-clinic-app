@@ -20,7 +20,7 @@ export default function BackupsPage() {
   const { data, error, reload } = useApi(canManage(staff) ? 'backups' : null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(null)
-  const head = <PageHead crumbs={[{ label: 'Clinic Operations' }, { label: 'Backups' }]} title="Backups"
+  const head = <PageHead crumbs={[{ label: 'Clinic' }, { label: 'Backups' }]} title="Backups"
     intro="A copy of everything (owners, pets, records, visits, inventory, finances, settings, and the website's bookings) is saved every night at 2 AM, separate from the app. Download one each week to keep on your own computer." />
   if (!canManage(staff)) return <>{head}<ErrorNote error={new Error('Only an owner or admin can open backups.')} /></>
   async function now() {

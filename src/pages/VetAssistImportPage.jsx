@@ -197,10 +197,10 @@ function Step({ n, step, last, onDone }) {
 export default function VetAssistImportPage() {
   const staff = useStaff()
   const { data, error, reload } = useApi(canManage(staff) ? 'vetassist' : null)
-  if (!canManage(staff)) return <><PageHead crumbs={[{ label: 'Clinic Operations' }, { label: 'Import from VetAssist' }]} title="Import from VetAssist" /><ErrorNote error={new Error('Only an owner or admin can import from VetAssist.')} /></>
+  if (!canManage(staff)) return <><PageHead crumbs={[{ label: 'Clinic' }, { label: 'Import' }]} title="Import" /><ErrorNote error={new Error('Only an owner or admin can open Import.')} /></>
   return (
     <>
-      <PageHead crumbs={[{ label: 'Clinic Operations' }, { label: 'Import from VetAssist' }]} title="Import from VetAssist"
+      <PageHead crumbs={[{ label: 'Clinic' }, { label: 'Import' }]} title="Import"
         intro="Until go-live, bring VetAssist’s latest files in here as often as you like. Each import adds what’s new and updates what changed. Nothing is deleted. Go in this order." />
       <ErrorNote error={error} />
       {!data && !error ? <PawLoader label="Loading…" /> : (

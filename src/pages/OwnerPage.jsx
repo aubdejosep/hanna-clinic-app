@@ -45,7 +45,7 @@ export default function OwnerPage() {
   const navigate = useNavigate()
   const staff = useStaff()
   const o = data?.owner
-  const crumbs = [{ label: 'Client Portal' }, { label: 'Masterlist', to: '/clients' }, { label: o?.name || '…' }]
+  const crumbs = [{ label: 'Clients' }, { label: 'All Records', to: '/clients' }, { label: o?.name || '…' }]
 
   if (error) return <><PageHead crumbs={crumbs} title="Owner" /><ErrorNote error={error} /></>
   if (!o) return <><PageHead crumbs={crumbs} title=" " /><PawLoader label="Loading the owner…" /></>

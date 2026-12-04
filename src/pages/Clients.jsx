@@ -181,7 +181,7 @@ export default function Clients() {
 
   return (
     <>
-      <PageHead crumbs={[{ label: 'Client Portal' }, { label: 'Masterlist' }]} title="Masterlist" intro="View and manage clients and their pets.">
+      <PageHead crumbs={[{ label: 'Clients' }, { label: 'All Records' }]} title="All Records" intro="View and manage clients and their pets.">
         <div className="head-actions">
           <button type="button" className="btn" onClick={() => update({ new: '1' })}><UserPlus aria-hidden /> Register Owner</button>
           <button type="button" className="btn btn-quiet" onClick={() => update({ newpet: '1' })}><PawPrint aria-hidden /> Register Pet</button>

@@ -53,8 +53,8 @@ export default function PetPage() {
   const records = useApi(`pets/${id}/records`)
   const p = data?.pet
   const crumbs = [
-    { label: 'Client Portal' },
-    { label: 'Masterlist', to: '/clients?tab=pets' },
+    { label: 'Clients' },
+    { label: 'All Records', to: '/clients?tab=pets' },
     ...(p ? [{ label: p.owner.name, to: `/clients/${p.owner.id}` }] : []),
     { label: p?.name || '…' },
   ]

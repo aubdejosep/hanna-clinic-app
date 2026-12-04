@@ -337,7 +337,7 @@ export default function AppointmentsPage() {
   const view = params.get('view') === 'calendar' ? 'calendar' : 'table'
   return (
     <>
-      <PageHead crumbs={[{ label: 'Dashboard', to: '/' }, { label: 'Appointments' }]} title="Appointments" intro="View and manage appointments.">
+      <PageHead crumbs={[{ label: 'Board/Overview', to: '/' }, { label: 'Appointments' }]} title="Appointments" intro="View and manage appointments.">
         <div className="head-actions">
           <ReaderSwitch />
           <button type="button" className="btn btn-quiet" onClick={() => update({ walkin: '1' })}><LogIn aria-hidden /> Walk In</button>

@@ -200,7 +200,7 @@ export default function ServicesPage() {
 
   return (
     <>
-      <PageHead crumbs={[{ label: 'Clinic Operations' }, { label: 'Services' }]} title="Services" intro="Create and manage the services offered at the clinic.">
+      <PageHead crumbs={[{ label: 'Clinic' }, { label: 'Services' }]} title="Services" intro="Create and manage the services offered at the clinic.">
         {canEdit && <button type="button" className="btn" onClick={() => setPanel({ service: null })}><Plus aria-hidden /> Add Service</button>}
       </PageHead>
       <ErrorNote error={error} />

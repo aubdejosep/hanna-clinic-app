@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { BalanceCheckInAlert } from './Balances.jsx'
 import { TypingHost } from './ReceiptTyping.jsx'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { BookOpen, BookOpenText, ReceiptText, PanelLeftClose, PanelLeftOpen, Activity, Boxes, CalendarDays, ChevronDown, ChevronRight, ChevronsUpDown, FolderOpen, LayoutDashboard, LogOut, Menu, MonitorSmartphone, Pill, Settings, UserRound, Wallet, X } from 'lucide-react'
+import { BookOpenText, ReceiptText, PanelLeftClose, PanelLeftOpen, ChevronDown, ChevronRight, ChevronsUpDown, LogOut, Menu, MonitorSmartphone, Settings, X } from 'lucide-react'
+import { AppointmentsClockIcon, BoardOverviewIcon, ClinicHouseIcon, ClientsOwnerDogIcon, FinancesCoinsIcon, GuideCompassIcon, InventoryLayersIcon, MedicalCatNurseIcon, PrescriptionDogRxIcon } from './MenuIcons.jsx'
 import { api } from '../lib/api.js'
 import { useApi } from '../lib/useApi.js'
 import { useLogo } from '../lib/logo.js'
@@ -15,41 +16,40 @@ import OfflineBanner from './OfflineBanner.jsx'
 import UpdateNotice from './UpdateNotice.jsx'
 import QuickActions from './QuickActions.jsx'
 
-// The menu follows the old system's order and names, with its expandable groups.
-// "soon" items open a placeholder page until their phase lands.
+// Main navigation menu with custom pet-themed icons and clean clinic labels.
 const NAV = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { label: 'Clinic Operations', icon: Activity, children: [
-    { to: '/clinic/profile', label: 'Clinic Profile' },
+  { to: '/', label: 'Board/Overview', icon: BoardOverviewIcon, end: true },
+  { label: 'Clinic', icon: ClinicHouseIcon, children: [
+    { to: '/clinic/profile', label: 'Profile' },
     { to: '/clinic/staff', label: 'Staff', owners: true },
     { to: '/clinic/services', label: 'Services' },
-    { to: '/clinic/vetassist', label: 'Import from VetAssist', owners: true },
-    { to: '/clinic/sms-logs', label: 'SMS Logs', owners: true },
+    { to: '/clinic/vetassist', label: 'Import', owners: true },
+    { to: '/clinic/sms-logs', label: 'SMS', owners: true },
     { to: '/clinic/backups', label: 'Backups', owners: true },
     { to: '/content', label: 'Content' },
   ] },
-  { label: 'Appointments', icon: CalendarDays, children: [
+  { label: 'Appointments', icon: AppointmentsClockIcon, children: [
     { to: '/appointments', label: 'Appointment List' },
     { to: '/appointments/missing-follow-up', label: 'Missing Follow-Up', countKey: 'missingFollowUp' },
   ] },
-  { label: 'Client Portal', icon: UserRound, children: [
-    { to: '/clients', label: 'Masterlist' },
+  { label: 'Clients', icon: ClientsOwnerDogIcon, children: [
+    { to: '/clients', label: 'All Records' },
     { to: '/analytics/customers', label: 'Customer Analytics', owners: true },
   ] },
-  { label: 'Medical Records', icon: FolderOpen, children: [
+  { label: 'Medical Records', icon: MedicalCatNurseIcon, children: [
     { to: '/records', label: 'Records List' },
     { to: '/records/templates', label: 'Templates', soon: true },
   ] },
-  { label: 'Smart Prescription', icon: Pill, children: [
+  { label: 'Prescriptions', icon: PrescriptionDogRxIcon, children: [
     { to: '/prescription/medications', label: 'Medication List' },
     { to: '/prescription/medications/new', label: 'Add Medication' },
   ] },
-  { label: 'Inventory', icon: Boxes, children: [
+  { label: 'Inventory', icon: InventoryLayersIcon, children: [
     { to: '/inventory', label: 'Product List' },
-    { to: '/inventory/movements', label: 'Stock Movements' },
+    { to: '/inventory/movements', label: 'Changelog' },
     { to: '/inventory/counts', label: 'Stock Count' },
   ] },
-  { label: 'Finances', icon: Wallet, children: [
+  { label: 'Finances', icon: FinancesCoinsIcon, children: [
     { to: '/finances/receipts', label: 'Receipts' },
     { to: '/finances/master', label: 'Master List' },
     { to: '/finances/daily', label: 'Ledger', owners: true },
@@ -57,7 +57,7 @@ const NAV = [
     { to: '/finances/transactions', label: 'Transactions', owners: true },
     { to: '/finances/balances', label: 'Balances' },
   ] },
-  { to: '/guide', label: 'User Guide', icon: BookOpen },
+  { to: '/guide', label: 'User Guide', icon: GuideCompassIcon },
 ]
 
 const isInside = (group, pathname) => group.children.some((c) => pathname === c.to || pathname.startsWith(`${c.to}/`) || (c.to === '/clients' && pathname.startsWith('/pets')))
@@ -108,7 +108,7 @@ function Brand({ clinicName }) {
   const logo = useLogo()
   const name = clinicName || 'Clinic App'
   return (
-    <NavLink to="/" className="brand" aria-label={`${name}: Dashboard`} title="Dashboard">
+    <NavLink to="/" className="brand" aria-label={`${name}: Board/Overview`} title="Board/Overview">
       <img src={logo} alt={name} width="96" height="96" />
     </NavLink>
   )
