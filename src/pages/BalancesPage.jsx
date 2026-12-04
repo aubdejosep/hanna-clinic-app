@@ -25,10 +25,11 @@ function Open() {
         <span className="cell-sub" style={{ display: 'inline' }}>{data.owners.length} owner{data.owners.length > 1 ? 's' : ''} owe <strong>{peso(data.total)}</strong> in all</span>
       </div>
       <table className="table balances-table">
-        <thead><tr><th>Owner</th><th>Date of Service</th><th className="num">Balance</th><th>Details &amp; Actions</th></tr></thead>
+        <thead><tr><th>Owner</th><th>Date of Service</th><th>Receipt / Invoice</th><th className="num">Balance</th><th>Details &amp; Actions</th></tr></thead>
         <tbody>
           {list.map((o) => {
             const dates = [...new Set(o.items.map((i) => i.day).filter(Boolean))]
+            const refs = [...new Set(o.items.map((i) => i.invoiceNo).filter(Boolean))]
             return (
               <tr key={o.id} className="no-hover">
                 <td className="balances-owner">
@@ -41,12 +42,15 @@ function Open() {
                 <td className="nowrap balances-date" data-label="Date of Service">
                   {dates.length ? dates.map((d) => <div key={d}>{prettyDay(d)}</div>) : '—'}
                 </td>
+                <td className="nowrap balances-ref" data-label="Receipt / Invoice">
+                  {refs.length ? refs.map((r) => <div key={r}>{r}</div>) : '—'}
+                </td>
                 <td className="num nowrap balances-total" data-label="Balance">
                   <strong>{peso(o.total)}</strong>
                   <span className="cell-sub">{o.lastPayment ? `Last paid ${prettyDay(o.lastPayment)}` : 'No payments yet'}</span>
                 </td>
                 <td data-label="Details" className="balances-inline-cell">
-                  <BalanceItems items={o.items} onChanged={reload} inline hideDate={o.items.length === 1} />
+                  <BalanceItems items={o.items} onChanged={reload} inline hideDate={o.items.length === 1} hideRef={o.items.length === 1} />
                 </td>
               </tr>
             )

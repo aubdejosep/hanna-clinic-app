@@ -13,32 +13,41 @@ import { useCheckIns } from '../lib/checkin-alert.js'
 
 const TYPE_LABEL = { unpaid: 'Not paid', owed: 'Part paid', invoice: 'Old system', ledger: 'Receipt balance' }
 
-export function BalanceItems({ items, onChanged, inline = false, hideDate = false }) {
+export function BalanceItems({ items, onChanged, inline = false, hideDate = false, hideRef = false }) {
   const staff = useStaff()
   const [panel, setPanel] = useState(null) // {pay|clear, item}
   const showItemAmount = !inline || items.length > 1
   return (
     <>
       <ul className={`balance-items${inline ? ' is-inline' : ''}`}>
-        {items.map((i) => (
-          <li key={`${i.type}${i.id}`}>
-            <span className="balance-what">
-              {showItemAmount && <strong>{peso(i.left)}</strong>}
-              <span className={showItemAmount ? 'cell-sub' : 'balance-desc'}>
-                {i.label}{i.petName ? ` · ${i.petName}` : ''}{!hideDate && i.day ? ` · since ${prettyDay(i.day)}` : ''}{i.paid ? ` · ${peso(i.paid)} of ${peso(i.total)} paid` : ''}
+        {items.map((i) => {
+          const parts = [
+            !(hideRef && i.invoiceNo) ? i.label : null,
+            i.petName || null,
+            !hideDate && i.day ? `since ${prettyDay(i.day)}` : null,
+            i.paid ? `${peso(i.paid)} of ${peso(i.total)} paid` : null,
+          ].filter(Boolean)
+          if (!parts.length) parts.push(i.label)
+          return (
+            <li key={`${i.type}${i.id}`}>
+              <span className="balance-what">
+                {showItemAmount && <strong>{peso(i.left)}</strong>}
+                <span className={showItemAmount ? 'cell-sub' : 'balance-desc'}>
+                  {parts.join(' · ')}
+                </span>
               </span>
-            </span>
-            <span className="badge badge-soft">{TYPE_LABEL[i.type]}</span>
-            <span className="balance-actions">
-              {i.type === 'unpaid'
-                ? <Link className={`btn btn-quiet${inline ? ' btn-sm' : ''}`} to={`/appointments/${i.id}?pay=1`}><Wallet aria-hidden /> Take Payment</Link>
-                : <button type="button" className={`btn btn-quiet${inline ? ' btn-sm' : ''}`} onClick={() => setPanel({ kind: 'pay', item: i })}><Wallet aria-hidden /> Record Payment</button>}
-              {i.type !== 'unpaid' && canManage(staff) && <button type="button" className="text-btn" onClick={() => setPanel({ kind: 'clear', item: i })}>Clear</button>}
-              {i.type === 'ledger' && i.day && <Link className="text-btn" to={i.book === 'owner' && canManage(staff) ? `/finances/daily?day=${i.day}` : `/finances/receipts?day=${i.day}&r=${i.id}`}>Open Receipt</Link>}
-              {i.type !== 'invoice' && i.type !== 'ledger' && <Link className="text-btn" to={`/appointments/${i.id}`}>Open Visit</Link>}
-            </span>
-          </li>
-        ))}
+              <span className="badge badge-soft">{TYPE_LABEL[i.type]}</span>
+              <span className="balance-actions">
+                {i.type === 'unpaid'
+                  ? <Link className={`btn btn-quiet${inline ? ' btn-sm' : ''}`} to={`/appointments/${i.id}?pay=1`}><Wallet aria-hidden /> Take Payment</Link>
+                  : <button type="button" className={`btn btn-quiet${inline ? ' btn-sm' : ''}`} onClick={() => setPanel({ kind: 'pay', item: i })}><Wallet aria-hidden /> Record Payment</button>}
+                {i.type !== 'unpaid' && canManage(staff) && <button type="button" className="text-btn" onClick={() => setPanel({ kind: 'clear', item: i })}>Clear</button>}
+                {i.type === 'ledger' && i.day && <Link className="text-btn" to={i.book === 'owner' && canManage(staff) ? `/finances/daily?day=${i.day}` : `/finances/receipts?day=${i.day}&r=${i.id}`}>Open Receipt</Link>}
+                {i.type !== 'invoice' && i.type !== 'ledger' && <Link className="text-btn" to={`/appointments/${i.id}`}>Open Visit</Link>}
+              </span>
+            </li>
+          )
+        })}
       </ul>
       {panel?.kind === 'pay' && <PayBalancePanel item={panel.item} onClose={() => setPanel(null)} onDone={() => { setPanel(null); onChanged() }} />}
       {panel?.kind === 'clear' && <ClearBalancePanel item={panel.item} onClose={() => setPanel(null)} onDone={() => { setPanel(null); onChanged() }} />}
