@@ -120,11 +120,11 @@ function CampaignDetail({ id }) {
         ) : (
           <>
             <p className="cell-sub" style={{ margin: '0 0 10px' }}>
-              All non-cancelled appointments created after this blast was sent (Online, Staff-booked, and Walk-in).
+              Non-cancelled appointments booked and scheduled within this campaign’s {c.attributionDays}-day window (routine future follow-ups excluded).
             </p>
             <table className="table">
               <thead>
-                <tr><th>Date &amp; Time</th><th>Owner</th><th>Pet</th><th>Source</th><th>Status</th><th>Visit</th></tr>
+                <tr><th>Date &amp; Time</th><th>Owner</th><th>Pet</th><th>Source</th><th>Status</th><th style={{ textAlign: 'right' }}>Income Generated</th><th>Visit</th></tr>
               </thead>
               <tbody>
                 {appointments.map((a) => {
@@ -149,6 +149,9 @@ function CampaignDetail({ id }) {
                         <span className={`badge ${a.status === 'completed' ? '' : 'badge-soft'}`}>
                           {STATUS_LABEL[a.status] || a.status}
                         </span>
+                      </td>
+                      <td data-label="Income Generated" style={{ textAlign: 'right', fontWeight: a.income > 0 ? 700 : 400 }}>
+                        {a.income > 0 ? fmtPeso(a.income) : <span className="cell-sub">—</span>}
                       </td>
                       <td data-label="Visit">
                         <Link to={`/appointments/${a.id}`}>Open →</Link>
