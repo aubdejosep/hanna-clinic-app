@@ -21,7 +21,6 @@ export async function onRequestPost({ request, env, params, data }) {
   if (!env.PHOTOS) return fail(503, "Photo storage isn't connected yet.")
   const e = await load(env, params)
   if (!e) return fail(404, 'This entry was not found. Reload the page.')
-  if (e.auto) return fail(400, 'Photos go on what a vet wrote (a diagnosis or note).')
   const type = (request.headers.get('Content-Type') || '').split(';')[0].trim()
   if (!TYPES.includes(type)) return fail(400, 'Upload a photo (JPG, PNG or WebP).')
   const body = await request.arrayBuffer()

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, ClipboardList, Download, FileHeart, Image, LayoutGrid, List, NotebookPen, Package, Pill, Search, Stethoscope, Syringe, X } from 'lucide-react'
-import { Empty, ErrorNote, Pager, Panel, PawLoader } from './ui.jsx'
+import { ChevronLeft, ChevronRight, ClipboardList, Download, FileHeart, Image, LayoutGrid, List, NotebookPen, Package, Pencil, Pill, Plus, Search, Stethoscope, Syringe, X } from 'lucide-react'
+import { Empty, ErrorNote, Pager, Panel, PawLoader, useToast } from './ui.jsx'
+import WritePanel, { KINDS, WRITERS } from './RecordEntryEditor.jsx'
 import { useApi } from '../lib/useApi.js'
 import { canManage, useStaff } from '../lib/staff.js'
 import { prettyDay } from '../lib/format.js'
@@ -141,28 +142,59 @@ const cardTitle = (h) => (h?.details?.booked && h.items.length ? h.items.slice(0
 const images = (r) => r.entries.reduce((n, e) => n + (e.imageCount || 0), 0)
 const words = (r) => [r.appointmentNo, ...r.entries.flatMap((e) => [e.title, e.description, ...e.items.map((i) => `${i.name} ${i.detail || ''}`)])].join(' ').toLowerCase()
 
-// One record, like the old system's Medical Record window: a tab per kind of entry with its count.
-function RecordPanel({ r, onClose }) {
+// One record in Medical History: a tab per kind of entry with its count, Add button, and Edit on every entry.
+function RecordPanel({ r, pet, onClose, onChanged }) {
+  const staff = useStaff()
+  const toast = useToast()
+  const canWrite = WRITERS.includes(staff?.role)
   const counts = {}
   for (const e of r.entries) counts[e.type] = (counts[e.type] || 0) + 1
   const [tab, setTab] = useState(() => (TABS.find(([k]) => counts[k]) || TABS[0])[0])
-  const list = r.entries.filter((e) => e.type === tab)
+  const [writing, setWriting] = useState(null) // { kind, entry }
+  const list = r.entries.filter((e) => e.type === tab).sort((x, y) => (x.auto ? 1 : 0) - (y.auto ? 1 : 0))
+  if (writing) {
+    return (
+      <WritePanel
+        petName={pet?.name}
+        day={r.day}
+        recordId={r.id}
+        kind={writing.kind}
+        entry={writing.entry}
+        onClose={() => setWriting(null)}
+        onDone={(msg) => { setWriting(null); onChanged?.(); toast(msg) }}
+      />
+    )
+  }
   return (
     <Panel wide onClose={onClose} title="Medical Record"
-      intro={<>{prettyDay(r.day)}{r.appointmentNo && <> · {r.appointmentId ? <Link to={`/appointments/${r.appointmentId}`} onClick={onClose}>#{r.appointmentNo}</Link> : `#${r.appointmentNo}`}</>}
+      intro={<>{pet?.name ? `${pet.name} · ` : ''}{prettyDay(r.day)}{r.appointmentNo && <> · {r.appointmentId ? <Link to={`/appointments/${r.appointmentId}`} onClick={onClose}>#{r.appointmentNo}</Link> : `#${r.appointmentNo}`}</>}
         {r.source === 'legacy' && ' · from the old system'}{r.bookingOnly && ` · booked services only${r.appointmentStatus ? ` · ${BOOKING_STATUS[r.appointmentStatus] || r.appointmentStatus}` : ''}`}</>}>
       <div className="rec-tabs" role="tablist" aria-label="Kind of entry">
         {TABS.map(([k, label, hint]) => {
           const T = ENTRY[k]
           return (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} className="rec-tab" onClick={() => setTab(k)} disabled={!counts[k]}>
+            <button key={k} type="button" role="tab" aria-selected={tab === k} className="rec-tab" onClick={() => setTab(k)} disabled={!canWrite && !counts[k]}>
               <span className="rec-tab-top"><T.icon aria-hidden /> <strong>{label}</strong> <span className="tab-count">{counts[k] || 0}</span></span>
               <span className="cell-sub">{hint}</span>
             </button>
           )
         })}
       </div>
-      {list.length ? <ul className="entries rec-entries">{list.map((e) => <Entry key={e.id} e={e} />)}</ul> : <p className="muted" style={{ margin: 0 }}>Nothing of this kind in this record.</p>}
+      {canWrite && KINDS[tab] && (
+        <button type="button" className="btn" style={{ justifySelf: 'start' }} onClick={() => setWriting({ kind: tab, entry: null })}><Plus aria-hidden /> Add {KINDS[tab].label}</button>
+      )}
+      {list.length ? (
+        <ul className="entries rec-entries">
+          {list.map((e) => (
+            <li key={e.id} className="visit-entry">
+              <Entry e={e} as="div" />
+              {canWrite && KINDS[e.type] && (
+                <button type="button" className="icon-btn visit-entry-edit" onClick={() => setWriting({ kind: e.type, entry: e })} aria-label={`Edit ${e.title || 'entry'}`} title="Edit"><Pencil /></button>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : <p className="muted" style={{ margin: 0 }}>Nothing of this kind in this record.</p>}
     </Panel>
   )
 }
@@ -254,10 +286,11 @@ export function previousWeights(records) {
 }
 
 // Appointment page: the latest few records in one row; View All opens the whole history in a panel.
-export function RecentHistory({ pet, data, error, currentDay, currentAppointmentId }) {
+export function RecentHistory({ pet, data, error, currentDay, currentAppointmentId, onChanged }) {
   const [all, setAll] = useState(false)
-  const [open, setOpen] = useState(null)
+  const [openId, setOpenId] = useState(null)
   const records = data?.records || []
+  const open = openId != null ? records.find((r) => r.id === openId) || null : null
   const prev = useMemo(() => previousWeights(records), [records])
   const nums = useMemo(() => visitNumbers(records), [records])
   // The latest visits that happened (old bookings with nothing written are under View All).
@@ -278,7 +311,7 @@ export function RecentHistory({ pet, data, error, currentDay, currentAppointment
             const current = currentAppointmentId ? r.appointmentId === currentAppointmentId : currentDay && r.day === currentDay
             return (
               <li key={r.id}>
-                <button type="button" className={`rec-row ${current ? 'is-current' : ''}`} onClick={() => setOpen(r)}>
+                <button type="button" className={`rec-row ${current ? 'is-current' : ''}`} onClick={() => setOpenId(r.id)}>
                   <span className="rec-row-head">
                     <span className="rec-row-visit">{nums[r.id] ? `Visit ${nums[r.id]}` : 'Booked'}</span>
                     <span className="rec-row-day">{prettyDay(r.day)}</span>
@@ -294,10 +327,10 @@ export function RecentHistory({ pet, data, error, currentDay, currentAppointment
           })}
         </ul>
       )}
-      {open && <RecordPanel r={open} onClose={() => setOpen(null)} />}
+      {open && <RecordPanel r={open} pet={pet} onClose={() => setOpenId(null)} onChanged={onChanged} />}
       {all && (
         <Panel wide title="Medical History" intro={`${pet.name} · ${records.length} records`} onClose={() => setAll(false)}>
-          <MedicalHistory pet={pet} data={data} error={error} currentDay={currentDay} currentAppointmentId={currentAppointmentId} />
+          <MedicalHistory pet={pet} data={data} error={error} currentDay={currentDay} currentAppointmentId={currentAppointmentId} onChanged={onChanged} />
         </Panel>
       )}
     </section>
@@ -320,15 +353,16 @@ function RecordCardButton({ r, current, onOpen }) {
   )
 }
 
-export function MedicalHistory({ pet, data, error, currentDay, currentAppointmentId }) {
+export function MedicalHistory({ pet, data, error, currentDay, currentAppointmentId, onChanged }) {
   const [find, setFind] = useState('')
   const [view, setView] = useState('cards')
   const [size, setSize] = useState(6)
   const [page, setPage] = useState(1)
-  const [open, setOpen] = useState(null)
+  const [openId, setOpenId] = useState(null)
   const { hash } = useLocation()
   const q = find.trim().toLowerCase()
   const all = data?.records || []
+  const open = openId != null ? all.find((r) => r.id === openId) || null : null
   const shown = useMemo(() => (q ? all.filter((r) => q.split(/\s+/).every((w) => words(r).includes(w))) : all), [all, q])
   const prevW = useMemo(() => previousWeights(all), [all])
   const pages = Math.max(1, Math.ceil(shown.length / size))
@@ -338,7 +372,7 @@ export function MedicalHistory({ pet, data, error, currentDay, currentAppointmen
     const m = hash.match(/^#record-(\d+)$/)
     if (!m || !data) return
     const r = all.find((x) => String(x.id) === m[1])
-    if (r) setOpen(r)
+    if (r) setOpenId(r.id)
   }, [hash, data]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <section className="card">
@@ -368,7 +402,7 @@ export function MedicalHistory({ pet, data, error, currentDay, currentAppointmen
                 const current = currentAppointmentId ? r.appointmentId === currentAppointmentId : currentDay && r.day === currentDay
                 return (
                   <li key={r.id}>
-                    <button type="button" className={`rec-card ${current ? 'is-current' : ''}`} onClick={() => setOpen(r)} id={`record-${r.id}`}>
+                    <button type="button" className={`rec-card ${current ? 'is-current' : ''}`} onClick={() => setOpenId(r.id)} id={`record-${r.id}`}>
                       <span className="rec-card-top">
                         <span className="badge badge-soft">{prettyDay(r.day)}</span>
                         {current && <span className="badge">This Visit</span>}
@@ -393,7 +427,7 @@ export function MedicalHistory({ pet, data, error, currentDay, currentAppointmen
                 {slice.map((r) => {
                   const h = headline(r)
                   return (
-                    <tr key={r.id} onClick={() => setOpen(r)} className={(currentAppointmentId ? r.appointmentId === currentAppointmentId : currentDay && r.day === currentDay) ? 'is-current-row' : undefined}>
+                    <tr key={r.id} onClick={() => setOpenId(r.id)} className={(currentAppointmentId ? r.appointmentId === currentAppointmentId : currentDay && r.day === currentDay) ? 'is-current-row' : undefined}>
                       <td className="nowrap" data-label="Date">{prettyDay(r.day)}</td>
                       <td><strong>{cardTitle(h)}</strong>{r.bookingOnly && <span className="cell-sub">Booked services only</span>}</td>
                       <td className="hide-sm">{[...new Set(r.entries.map((e) => (e.details?.booked ? 'services' : e.type)))].map((t) => <EntryBadge key={t} type={t} />)}</td>
@@ -410,15 +444,15 @@ export function MedicalHistory({ pet, data, error, currentDay, currentAppointmen
             </label>} />
         </>
       )}
-      {open && <RecordPanel r={open} onClose={() => setOpen(null)} />}
+      {open && <RecordPanel r={open} pet={pet} onClose={() => setOpenId(null)} onChanged={onChanged} />}
     </section>
   )
 }
 
 // Appointment page: the pet's whole history, with this visit's record marked.
 export function AppointmentHistory({ pet, day }) {
-  const { data, error } = useApi(`pets/${pet.id}/records`)
-  return <MedicalHistory pet={pet} data={data} error={error} currentDay={day} />
+  const { data, error, reload } = useApi(`pets/${pet.id}/records`)
+  return <MedicalHistory pet={pet} data={data} error={error} currentDay={day} onChanged={reload} />
 }
 
 export function VaccinationsCard({ data }) {

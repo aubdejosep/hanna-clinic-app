@@ -15,7 +15,6 @@ export async function onRequestPatch({ request, env, params, data }) {
   if (!WRITERS.includes(data.staff.role)) return fail(403, 'Only vets and clinic owners edit medical records.')
   const e = await load(env, params)
   if (!e) return fail(404, 'This entry was not found.')
-  if (e.auto) return fail(400, 'This entry follows the visit by itself. Change the visit instead.')
   const { values, errors } = entryInput({ ...(await readJson(request)), type: e.type }, { partial: true })
   delete values.type
   if (Object.keys(errors).length) return fail(400, 'Some details need fixing.', { errors })
@@ -24,6 +23,17 @@ export async function onRequestPatch({ request, env, params, data }) {
   if ('vaccines' in values && e.type === 'vaccination') {
     sets.push('items = ?')
     binds.push(JSON.stringify((values.vaccines || []).map((name) => ({ kind: 'vaccine', name }))))
+  }
+  if ('medicines' in values && e.type === 'prescription') {
+    sets.push('items = ?')
+    binds.push(JSON.stringify((values.medicines || []).map((m) => ({
+      kind: 'product',
+      name: m.name,
+      detail: m.dose,
+      qty: m.qty || null,
+      ...(m.productId ? { productId: m.productId } : {}),
+      ...(m.dispense ? {} : { notes: 'Not given from the clinic' }),
+    }))))
   }
   if ('title' in values) {
     const fallbackTitle = e.type === 'prescription' ? 'Prescription' : e.type === 'vaccination' ? ((values.vaccines || []).join(', ').slice(0, 120) || 'Vaccination') : null
