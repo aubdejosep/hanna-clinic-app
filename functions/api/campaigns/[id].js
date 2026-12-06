@@ -12,11 +12,12 @@ export async function onRequestGet({ env, params, data }) {
   const [camp, recipsQ, attr] = await Promise.all([
     env.DB.prepare('SELECT * FROM campaigns WHERE id = ? AND deleted_at IS NULL').bind(id).first(),
     env.DB.prepare('SELECT * FROM campaign_recipients WHERE campaign_id = ? ORDER BY id').bind(id).all(),
-    computeAttribution(env),
+    computeAttribution(env, { includeDetails: true }),
   ])
   if (!camp) return fail(404, 'Campaign not found.')
 
   const a = attr.byCampaign[camp.id] || { sent: camp.sent_count || 0, booked: 0, returned: 0, paid: 0, revenueCents: 0 }
+  const det = attr.detailsByCampaign?.[camp.id] || { appointments: [], receipts: [] }
   return json({
     campaign: {
       id: camp.id,
@@ -43,6 +44,8 @@ export async function onRequestGet({ env, params, data }) {
       completedAt: camp.completed_at,
       stats: { sent: a.sent, booked: a.booked, returned: a.returned, paid: a.paid, revenue: Math.round(a.revenueCents) / 100 },
     },
+    appointments: det.appointments,
+    receipts: det.receipts,
     recipients: recipsQ.results.map((r) => ({
       id: r.id,
       ownerId: r.owner_id,

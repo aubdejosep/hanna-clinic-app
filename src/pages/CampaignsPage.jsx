@@ -33,48 +33,216 @@ function renderLocalSms(template, ownerName, pets) {
   return { text, info: smsInfo(text), first, petStr }
 }
 
+const SOURCE_LABEL = { website: 'Online', staff: 'Staff', legacy: 'Legacy', tag: 'Tag' }
+const METHOD_LABEL = { cash: 'Cash', gcash: 'GCash', maya: 'Maya', card: 'Card', bank: 'Bank', no_charge: 'No Charge' }
+const STATUS_LABEL = {
+  pending: 'Pending',
+  accepted: 'Booked',
+  arrived: 'Arrived',
+  started: 'In Progress',
+  inpatient: 'Inpatient',
+  dispense: 'Dispensing',
+  completed: 'Completed',
+}
+
+function fmtApptDay(day, time) {
+  if (!day) return '—'
+  const [y, m, d] = String(day).split('-').map(Number)
+  const dateStr = y && m && d ? `${m}/${d}/${y}` : day
+  return time ? `${dateStr} · ${time}` : dateStr
+}
+
+function sourceBadgeOf(a) {
+  if (a.source === 'website') return { label: 'Online', cls: '' }
+  if (a.kind === 'walk_in') return { label: 'Walk-in', cls: 'badge-warm' }
+  return { label: SOURCE_LABEL[a.source] || a.source || 'Staff', cls: 'badge-soft' }
+}
+
 function CampaignDetail({ id }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
+  const [tab, setTab] = useState(null)
+
   useEffect(() => {
     let live = true
-    api(`campaigns/${id}`).then((d) => live && setData(d)).catch((e) => live && setError(e))
+    setTab(null)
+    api(`campaigns/${id}`).then((d) => {
+      if (!live) return
+      setData(d)
+      if ((d.appointments || []).length > 0) setTab('appointments')
+      else if ((d.receipts || []).length > 0) setTab('receipts')
+      else setTab('recipients')
+    }).catch((e) => live && setError(e))
     return () => { live = false }
   }, [id])
+
   if (error) return <div className="card-pad"><ErrorNote error={error} /></div>
-  if (!data) return <div className="card-pad"><PawLoader label="Loading recipients…" /></div>
-  const { campaign: c, recipients } = data
+  if (!data) return <div className="card-pad"><PawLoader label="Loading campaign details…" /></div>
+
+  const { campaign: c, recipients, appointments = [], receipts = [] } = data
+  const activeTab = tab || 'recipients'
+  const bookedOwnerIds = new Set(appointments.map((a) => a.ownerId))
+  const paidOwnerIds = new Set(receipts.map((r) => r.ownerId))
+  const receiptTotal = receipts.reduce((sum, r) => sum + Number(r.amount || 0), 0)
+
   return (
     <div className="camp-detail">
       {c.smsText && <p className="camp-detail-copy"><strong>SMS Copy:</strong> {c.smsText}</p>}
       {c.emailSubject && <p className="camp-detail-copy"><strong>Email Subject:</strong> {c.emailSubject}</p>}
-      <table className="table">
-        <thead>
-          <tr><th>Owner</th><th>Pets</th><th>SMS</th><th>Email</th><th>Sent</th></tr>
-        </thead>
-        <tbody>
-          {recipients.map((r) => (
-            <tr key={r.id}>
-              <td data-label="Owner">
-                {r.ownerId ? <Link to={`/clients/${r.ownerId}`}>{r.ownerName}</Link> : r.ownerName}
-                <span className="cell-sub" style={{ display: 'block' }}>{r.customerNo || ''} {r.mobileLocal ? `· ${r.mobileLocal}` : ''}</span>
-              </td>
-              <td data-label="Pets">{r.petNames || '—'}</td>
-              <td data-label="SMS">
-                <span className={`badge ${r.smsStatus === 'sent' ? '' : r.smsStatus === 'failed' ? 'badge-warn' : 'badge-soft'}`}>
-                  {r.smsStatus}{r.smsStatus === 'sent' && r.smsCredits ? ` (${r.smsCredits} cr)` : ''}
-                </span>
-                {r.smsError && <span className="cell-sub" style={{ display: 'block', color: 'var(--red)' }}>{r.smsError}</span>}
-              </td>
-              <td data-label="Email">
-                <span className={`badge ${r.emailStatus === 'sent' ? '' : r.emailStatus === 'failed' ? 'badge-warn' : 'badge-soft'}`}>{r.emailStatus}</span>
-                {r.emailError && <span className="cell-sub" style={{ display: 'block', color: 'var(--red)' }}>{r.emailError}</span>}
-              </td>
-              <td data-label="Sent"><span className="cell-sub">{fmtDate(r.sentAt)}</span></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+
+      <div className="inline-row" style={{ gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+        <button
+          type="button"
+          className={`btn btn-sm ${activeTab === 'appointments' ? '' : 'btn-quiet'}`}
+          onClick={() => setTab('appointments')}
+        >
+          Appointments ({appointments.length})
+        </button>
+        <button
+          type="button"
+          className={`btn btn-sm ${activeTab === 'receipts' ? '' : 'btn-quiet'}`}
+          onClick={() => setTab('receipts')}
+        >
+          Receipts ({receipts.length}{receiptTotal > 0 ? ` · ${fmtPeso(receiptTotal)}` : ''})
+        </button>
+        <button
+          type="button"
+          className={`btn btn-sm ${activeTab === 'recipients' ? '' : 'btn-quiet'}`}
+          onClick={() => setTab('recipients')}
+        >
+          Recipients ({recipients.length})
+        </button>
+      </div>
+
+      {activeTab === 'appointments' && (
+        appointments.length === 0 ? (
+          <p className="cell-sub" style={{ margin: '8px 0 4px' }}>No attributed appointments yet within this campaign’s {c.attributionDays}-day window.</p>
+        ) : (
+          <>
+            <p className="cell-sub" style={{ margin: '0 0 10px' }}>
+              All non-cancelled appointments created after this blast was sent (Online, Staff-booked, and Walk-in).
+            </p>
+            <table className="table">
+              <thead>
+                <tr><th>Date &amp; Time</th><th>Owner</th><th>Pet</th><th>Source</th><th>Status</th><th>Visit</th></tr>
+              </thead>
+              <tbody>
+                {appointments.map((a) => {
+                  const sb = sourceBadgeOf(a)
+                  return (
+                    <tr key={a.id}>
+                      <td data-label="Date & Time">
+                        {fmtApptDay(a.day, a.time)}
+                        {a.reason && <span className="cell-sub" style={{ display: 'block' }}>{a.reason}</span>}
+                      </td>
+                      <td data-label="Owner">
+                        <Link to={`/clients/${a.ownerId}`}>{a.ownerName}</Link>
+                      </td>
+                      <td data-label="Pet">{a.petName}</td>
+                      <td data-label="Source">
+                        <span className={`badge ${sb.cls}`}>{sb.label}</span>
+                        {a.source === 'staff' && a.bookedByName && (
+                          <span className="cell-sub" style={{ display: 'block' }}>by {a.bookedByName}</span>
+                        )}
+                      </td>
+                      <td data-label="Status">
+                        <span className={`badge ${a.status === 'completed' ? '' : 'badge-soft'}`}>
+                          {STATUS_LABEL[a.status] || a.status}
+                        </span>
+                      </td>
+                      <td data-label="Visit">
+                        <Link to={`/appointments/${a.id}`}>Open →</Link>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </>
+        )
+      )}
+
+      {activeTab === 'receipts' && (
+        receipts.length === 0 ? (
+          <p className="cell-sub" style={{ margin: '8px 0 4px' }}>No attributed receipts or payments recorded yet for this campaign.</p>
+        ) : (
+          <table className="table">
+            <thead>
+              <tr><th>Date</th><th>Owner</th><th>For</th><th>Receipt</th><th>Method</th><th style={{ textAlign: 'right' }}>Amount</th></tr>
+            </thead>
+            <tbody>
+              {receipts.map((r) => {
+                const receiptHref = r.cashLineId
+                  ? `/finances/receipts?day=${r.ledgerDay}&r=${r.cashLineId}`
+                  : `/finances/receipts?day=${r.day}`
+                return (
+                  <tr key={r.id}>
+                    <td data-label="Date">{fmtApptDay(r.day)}</td>
+                    <td data-label="Owner">
+                      <Link to={`/clients/${r.ownerId}`}>{r.ownerName}</Link>
+                    </td>
+                    <td data-label="For">
+                      {r.appointmentId ? (
+                        <Link to={`/appointments/${r.appointmentId}`}>
+                          Visit{r.petName ? ` · ${r.petName}` : ''}
+                        </Link>
+                      ) : (
+                        <span>Over-the-counter sale</span>
+                      )}
+                    </td>
+                    <td data-label="Receipt">
+                      <Link to={receiptHref}>
+                        {r.receiptNo ? `Receipt #${r.receiptNo}` : 'View in Receipts →'}
+                      </Link>
+                      {r.reference && <span className="cell-sub" style={{ display: 'block' }}>Ref: {r.reference}</span>}
+                    </td>
+                    <td data-label="Method">
+                      <span className="badge badge-soft">{METHOD_LABEL[r.method] || r.method}</span>
+                    </td>
+                    <td data-label="Amount" style={{ textAlign: 'right', fontWeight: 700 }}>
+                      {fmtPeso(r.amount)}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        )
+      )}
+
+      {activeTab === 'recipients' && (
+        <table className="table">
+          <thead>
+            <tr><th>Owner</th><th>Pets</th><th>SMS</th><th>Email</th><th>Sent</th></tr>
+          </thead>
+          <tbody>
+            {recipients.map((r) => (
+              <tr key={r.id}>
+                <td data-label="Owner">
+                  <div className="inline-row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                    {r.ownerId ? <Link to={`/clients/${r.ownerId}`}>{r.ownerName}</Link> : r.ownerName}
+                    {r.ownerId && paidOwnerIds.has(r.ownerId) && <span className="badge">Paid</span>}
+                    {r.ownerId && !paidOwnerIds.has(r.ownerId) && bookedOwnerIds.has(r.ownerId) && <span className="badge badge-soft">Booked</span>}
+                  </div>
+                  <span className="cell-sub" style={{ display: 'block' }}>{r.customerNo || ''} {r.mobileLocal ? `· ${r.mobileLocal}` : ''}</span>
+                </td>
+                <td data-label="Pets">{r.petNames || '—'}</td>
+                <td data-label="SMS">
+                  <span className={`badge ${r.smsStatus === 'sent' ? '' : r.smsStatus === 'failed' ? 'badge-warn' : 'badge-soft'}`}>
+                    {r.smsStatus}{r.smsStatus === 'sent' && r.smsCredits ? ` (${r.smsCredits} cr)` : ''}
+                  </span>
+                  {r.smsError && <span className="cell-sub" style={{ display: 'block', color: 'var(--red)' }}>{r.smsError}</span>}
+                </td>
+                <td data-label="Email">
+                  <span className={`badge ${r.emailStatus === 'sent' ? '' : r.emailStatus === 'failed' ? 'badge-warn' : 'badge-soft'}`}>{r.emailStatus}</span>
+                  {r.emailError && <span className="cell-sub" style={{ display: 'block', color: 'var(--red)' }}>{r.emailError}</span>}
+                </td>
+                <td data-label="Sent"><span className="cell-sub">{fmtDate(r.sentAt)}</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </div>
   )
 }
