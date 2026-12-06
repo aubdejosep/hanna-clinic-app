@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, ClipboardList, Download, FileHeart, Image, LayoutGrid, List, NotebookPen, Package, Pencil, Pill, Plus, Search, Stethoscope, Syringe, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ClipboardList, Download, FileHeart, History, Image, LayoutGrid, List, NotebookPen, Package, Pencil, Pill, Plus, Search, Stethoscope, Syringe, X } from 'lucide-react'
 import { Empty, ErrorNote, Pager, Panel, PawLoader, useToast } from './ui.jsx'
 import WritePanel, { KINDS, WRITERS } from './RecordEntryEditor.jsx'
 import { useApi } from '../lib/useApi.js'
@@ -77,12 +77,16 @@ function Lightbox({ images, at, setAt }) {
   )
 }
 
+const formatStamp = (iso) => `${prettyDay(new Date(Date.parse(iso) + 8 * 3600e3).toISOString().slice(0, 10))} ${new Date(iso).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' })}`
+
 export function Entry({ e, as: Tag = 'li' }) {
+  const [showLog, setShowLog] = useState(false)
   const d = e.details || {}
   const plan = [['Weight', d.weightKg != null && `${d.weightKg} kg`], ['Follow-Up', d.followUpDays && `In ${d.followUpDays} day${d.followUpDays === 1 ? '' : 's'}${d.followUpReason ? `: ${d.followUpReason}` : ''}`],
     ['Status', d.status && `${d.status[0].toUpperCase()}${d.status.slice(1)}${d.priority ? ` · ${d.priority} priority` : ''}`],
     ['Start', d.start && prettyDay(d.start)], ['Target End', d.targetEnd && prettyDay(d.targetEnd)],
     ['Objectives', d.objectives], ['Protocol', d.protocol], ['Veterinarian', d.vet]].filter(([, v]) => v)
+  const log = e.history?.length ? e.history : (e.edited ? [{ id: 'latest', at: e.edited.at, by: e.edited.by, changed: null }] : [])
   return (
     <Tag className="entry">
       <div className="entry-head">
@@ -97,9 +101,30 @@ export function Entry({ e, as: Tag = 'li' }) {
       )}
       {e.items.length > 0 && <div className="chips">{e.items.map((i, n) => <span key={n} className="chip" title={i.notes || undefined}>{itemText(i)}</span>)}</div>}
       {e.images?.length > 0 && <Photos images={e.images} />}
-      {(e.by || e.auto) && e.at && (
-        <p className="cell-sub entry-foot">{e.auto ? 'Added at check-out' : `By ${e.by}`} · {prettyDay(new Date(Date.parse(e.at) + 8 * 3600e3).toISOString().slice(0, 10))} {new Date(e.at).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' })}
-          {e.edited && ` · edited by ${e.edited.by}`}</p>
+      {(((e.by || e.auto) && e.at) || log.length > 0) && (
+        <div className="entry-foot-row">
+          <p className="cell-sub entry-foot">
+            {(e.by || e.auto) && e.at && <>{e.auto ? 'Added at check-out' : `By ${e.by}`} · {formatStamp(e.at)}</>}
+            {(e.by || e.auto) && e.at && e.edited && ' · '}
+            {e.edited && <>Edited by {e.edited.by} · {formatStamp(e.edited.at)}</>}
+          </p>
+          {log.length > 0 && (
+            <button type="button" className="text-btn entry-log-btn" onClick={() => setShowLog((s) => !s)} aria-expanded={showLog}>
+              <History size={13} aria-hidden /> Changelog ({log.length})
+            </button>
+          )}
+        </div>
+      )}
+      {showLog && log.length > 0 && (
+        <ul className="entry-changelog" aria-label="Edit changelog">
+          {log.map((item) => (
+            <li key={item.id}>
+              <strong>{item.by}</strong>
+              {item.changed?.length ? <span> · edited {item.changed.join(', ')}</span> : <span> · edited entry</span>}
+              <span className="cell-sub"> · {formatStamp(item.at)}</span>
+            </li>
+          ))}
+        </ul>
       )}
       {(d.assigned || e.imageCount > (e.images?.length || 0)) && (
         <p className="cell-sub entry-foot">

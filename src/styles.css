@@ -2394,6 +2394,18 @@ td .sms-ref { display: block; white-space: nowrap; font-variant-numeric: tabular
   background: var(--apricot-tint); border: 1px solid var(--apricot); font-size: var(--fs-small); color: var(--heading);
 }
 .color-warn svg { flex: none; margin-top: 2px; }
+/* Medical record entry edit changelog */
+.entry-foot-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.entry-foot-row .entry-foot { margin: 0; }
+.entry-log-btn { font-size: var(--fs-small); padding: 2px 4px; gap: 4px; }
+.entry-changelog {
+  list-style: none; margin: 6px 0 0; padding: 8px 12px; border-radius: var(--radius-field);
+  background: var(--surface-alt); border: 1px solid var(--border); display: grid; gap: 4px;
+  font-size: var(--fs-small);
+}
+.entry-changelog li { line-height: 1.4; }
+.entry-changelog .cell-sub { display: inline; }
+
 /* Clinic Operations ▸ Campaigns */
 .camp-templates { display: flex; flex-wrap: wrap; gap: 8px; }
 .camp-list { display: grid; }

@@ -43,8 +43,14 @@ export async function onRequestPatch({ request, env, params, data }) {
   if ('description' in values) { sets.push('description = ?'); binds.push(values.description) }
   if ('details' in values) { sets.push('details = ?'); binds.push(Object.keys(values.details).length ? JSON.stringify(values.details) : null) }
   if (!sets.length) return fail(400, 'Nothing to change.')
+  const changed = []
+  if ('title' in values && (values.title || null) !== (e.title || null)) changed.push('Title')
+  if ('description' in values && (values.description || null) !== (e.description || null)) changed.push('Description')
+  if ('vaccines' in values && e.type === 'vaccination') changed.push('Vaccines')
+  if ('medicines' in values && e.type === 'prescription') changed.push('Medicines')
+  if ('details' in values) changed.push('Treatment Plan')
   await env.DB.prepare(`UPDATE medical_entries SET ${sets.join(', ')}, updated_at = ?, updated_by = ? WHERE id = ?`).bind(...binds, new Date().toISOString(), data.staff.name, e.id).run()
-  await audit(env, data.staff.email, 'edit_record', 'medical_entry', e.id, { before: { title: e.title, description: e.description, details: e.details } })
+  await audit(env, data.staff.email, 'edit_record', 'medical_entry', e.id, { by: data.staff.name, changed, before: { title: e.title, description: e.description, details: e.details } })
   return json({ ok: true })
 }
 
