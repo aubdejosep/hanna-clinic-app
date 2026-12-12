@@ -128,6 +128,13 @@ function canvasToJpeg(canvas) {
 }
 
 async function extractPhotosFromPage(page) {
+  // Render the page first: fast (~50ms), populates page.objs synchronously, and gives us an instant fallback canvas.
+  const vp = page.getViewport({ scale: 1.5 })
+  const fallbackCanvas = document.createElement('canvas')
+  fallbackCanvas.width = Math.round(vp.width)
+  fallbackCanvas.height = Math.round(vp.height)
+  await page.render({ canvasContext: fallbackCanvas.getContext('2d'), viewport: vp }).promise
+
   const ops = await page.getOperatorList()
   const names = []
   for (let i = 0; i < ops.fnArray.length; i++) {
@@ -140,25 +147,17 @@ async function extractPhotosFromPage(page) {
   const photos = []
   for (const name of names) {
     try {
-      const obj = await new Promise((resolve) => {
-        if (page.objs.has(name)) resolve(page.objs.get(name))
-        else page.objs.get(name, resolve)
-      })
+      if (!page.objs.has(name)) continue
+      const obj = page.objs.get(name)
       const canvas = imgObjToCanvas(obj)
       if (canvas) {
         const res = await canvasToJpeg(canvas)
         if (res) photos.push(res)
       }
-    } catch { /* fall back below if none extracted */ }
+    } catch { /* fall back to rendered page below */ }
   }
   if (photos.length) return photos
-  // Fallback: render the page itself to canvas (cropped inside header/footer)
-  const vp = page.getViewport({ scale: 1.5 })
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(vp.width)
-  canvas.height = Math.round(vp.height)
-  await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise
-  const res = await canvasToJpeg(canvas)
+  const res = await canvasToJpeg(fallbackCanvas)
   return res ? [res] : []
 }
 
