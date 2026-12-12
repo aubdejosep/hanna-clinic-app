@@ -57,7 +57,7 @@ const NAV = [
     { to: '/finances/transactions', label: 'Transactions', owners: true },
     { to: '/finances/balances', label: 'Balances' },
     { to: '/finances/master', label: 'All Receipts' },
-    { to: '/finances/checks', label: 'All Checks', owners: true },
+    { to: '/finances/checks', label: 'All Checks' },
   ] },
   { to: '/guide', label: 'User Guide', icon: GuideCompassIcon },
 ]

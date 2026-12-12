@@ -39,7 +39,7 @@ const money = (v) => { if (v === null || v === undefined || v === '') return nul
 const manilaToday = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10)
 
 const PAID_WITH = ['cash', 'gcash', 'bank', 'maribank', 'card', 'qrph', 'none']
-const MANAGER_ONLY = ['remits', 'checks', 'check-photos', 'import', 'imports', 'overview', 'commissions', 'copy', 'clear', 'restore']
+const MANAGER_ONLY = ['remits', 'import', 'imports', 'overview', 'commissions', 'copy', 'clear', 'restore']
 const PHOTO_MAX = 8 * 1024 * 1024
 const TABLES = {
   lines: {
@@ -249,6 +249,7 @@ export async function onRequest({ request, env, params, data }) {
   if (!t) return fail(404, 'Not found.')
   const noBook = what === 'remits' || what === 'checks'
   if (method === 'DELETE' && id) {
+    if (what === 'checks' && !manager) return fail(403, 'Only an owner or admin can remove a check payment.')
     const gone = await env.DB.prepare(`UPDATE ${t.table} SET deleted_at = ?, deleted_by = ? WHERE id = ? AND deleted_at IS NULL${noBook ? '' : ` AND ${mine}`}`).bind(now, who, id).run()
     if (!gone.meta?.changes) return fail(404, 'This row was not found. Reload the page.')
     await audit(env, data.staff.email, 'delete', t.entity, id)

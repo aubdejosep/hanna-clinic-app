@@ -2,7 +2,7 @@
 // dates. Filter by Date Released or Check Date, search by Check No. / Payee / Particulars, upload or preview
 // check photos (linked directly to the Ledger's check record), add new checks, or click any row to open it in Ledger.
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Camera, Plus, Search, Trash2, X } from 'lucide-react'
 import { ErrorNote, Field, PageHead, PawLoader, useToast } from '../components/ui.jsx'
 import { api } from '../lib/api.js'
@@ -44,7 +44,7 @@ async function uploadCheckPhoto(checkId, file) {
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'The photo didn’t upload. Try again.')
 }
 
-function Lightbox({ row, photoV, busy, onClose, onReplace, onRemove }) {
+function Lightbox({ row, photoV, busy, manager, onClose, onReplace, onRemove }) {
   const input = useRef(null)
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose() }
@@ -61,7 +61,7 @@ function Lightbox({ row, photoV, busy, onClose, onReplace, onRemove }) {
         {row.amountCents ? <span>· {peso(row.amountCents)}</span> : null}
         <button type="button" className="btn btn-quiet btn-sm" disabled={busy} onClick={() => input.current?.click()}><Camera aria-hidden /> Replace Photo</button>
         <button type="button" className="btn btn-quiet btn-sm" disabled={busy} onClick={() => onRemove(row)}><Trash2 aria-hidden /> Remove Photo</button>
-        <Link className="btn btn-quiet btn-sm" to={`/finances/daily?day=${row.day}&check=${row.id}`}>Open in Ledger</Link>
+        {manager && <Link className="btn btn-quiet btn-sm" to={`/finances/daily?day=${row.day}&check=${row.id}`}>Open in Ledger</Link>}
       </div>
       <button type="button" className="icon-btn rc-lightbox-close" onClick={onClose} aria-label="Close" title="Close"><X /></button>
     </div>
@@ -123,7 +123,7 @@ function AddCheckForm({ onDone, onClose }) {
           toast('Check saved, but the photo did not upload. Try uploading it from the row.')
         }
       }
-      toast('Check payment added')
+      toast('Check payment added and linked to Ledger')
       onDone()
     } catch (error) {
       setErr(error)
@@ -162,16 +162,23 @@ function AddCheckForm({ onDone, onClose }) {
 
 export default function CheckPaymentsPage() {
   const staff = useStaff()
+  const manager = canManage(staff)
   const toast = useToast()
+  const [params] = useSearchParams()
   const [by, setBy] = useState('released')
   const [dates, setDates] = useState({ from: '', to: '' })
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(() => params.get('q') || '')
   const [adding, setAdding] = useState(false)
   const [lightbox, setLightbox] = useState(null)
   const [photoBusy, setPhotoBusy] = useState(null)
   const [photoV, setPhotoV] = useState({})
   const [stamp, setStamp] = useState(0)
   const q = useDebounced(query.trim(), 250)
+
+  useEffect(() => {
+    const pq = params.get('q')
+    if (pq != null) setQuery(pq)
+  }, [params])
 
   const ok = !dates.from || !dates.to || dates.from <= dates.to
   const qs = new URLSearchParams()
@@ -181,20 +188,19 @@ export default function CheckPaymentsPage() {
   if (q) qs.set('q', q)
   if (stamp) qs.set('v', String(stamp))
 
-  const { data, error } = useApi(canManage(staff) && ok ? `finances/daily/checks?${qs.toString()}` : null)
+  const { data, error } = useApi(ok ? `finances/daily/checks?${qs.toString()}` : null)
   const head = (
     <PageHead
       crumbs={[{ label: 'Finances' }, { label: 'All Checks' }]}
       title="All Checks"
-      intro="All Purchase Order check payments across every Ledger date. Photos added here link directly to that check’s Ledger entry."
-      actions={canManage(staff) && (
+      intro="All Purchase Order check payments across every date. Checks and photos added here automatically appear on that Date Released in the Ledger."
+      actions={(
         <button type="button" className="btn" onClick={() => setAdding((o) => !o)} aria-expanded={adding}>
           <Plus aria-hidden /> Add Check
         </button>
       )}
     />
   )
-  if (!canManage(staff)) return <>{head}<ErrorNote error={new Error('Only an owner or admin can open All Checks.')} /></>
 
   async function handleUpload(row, file) {
     setPhotoBusy(row.id)
@@ -290,11 +296,11 @@ export default function CheckPaymentsPage() {
           <div className="cm-totals">
             <div className="card card-pad"><span className="label">Total Check Payments</span><strong>{peso(totalCents)}</strong><span className="cell-sub">{checks.length} check{checks.length === 1 ? '' : 's'}</span></div>
             <div className="card card-pad"><span className="label">Check Photos</span><strong>{withPhoto} / {checks.length}</strong><span className="cell-sub">{checks.length - withPhoto === 0 ? 'All checks have photos' : `${checks.length - withPhoto} missing photo`}</span></div>
-            <div className="card card-pad"><span className="label">{by === 'check_date' ? 'Check Date Range' : 'Date Released Range'}</span><strong>{periodLabel}</strong><span className="cell-sub">Tap a Date Released to edit in Ledger</span></div>
+            <div className="card card-pad"><span className="label">{by === 'check_date' ? 'Check Date Range' : 'Date Released Range'}</span><strong>{periodLabel}</strong><span className="cell-sub">{manager ? 'Tap a Date Released to edit in Ledger' : 'Linked automatically to each Ledger date'}</span></div>
           </div>
           <section className="card">
             {checks.length === 0 ? (
-              <p className="card-pad" style={{ margin: 0 }}>No checks match these filters. Use <strong>Add Check</strong> above or add one in <strong>Finances ▸ Ledger</strong>.</p>
+              <p className="card-pad" style={{ margin: 0 }}>No checks match these filters. Use <strong>Add Check</strong> above{manager ? <> or add one in <strong>Finances ▸ Ledger</strong></> : ''}.</p>
             ) : (
               <div className="lg-scroll">
                 <table className="table">
@@ -322,14 +328,18 @@ export default function CheckPaymentsPage() {
                           />
                         </td>
                         <td data-label="Check No.">
-                          <Link to={`/finances/daily?day=${c.day}&check=${c.id}`} title="Open in Ledger">
-                            <strong>{c.checkNo || '—'}</strong>
-                          </Link>
+                          {manager ? (
+                            <Link to={`/finances/daily?day=${c.day}&check=${c.id}`} title="Open in Ledger">
+                              <strong>{c.checkNo || '—'}</strong>
+                            </Link>
+                          ) : <strong>{c.checkNo || '—'}</strong>}
                         </td>
                         <td data-label="Date Released">
-                          <Link to={`/finances/daily?day=${c.day}&check=${c.id}`} title="Open this day in the Ledger">
-                            {prettyDay(c.day)}
-                          </Link>
+                          {manager ? (
+                            <Link to={`/finances/daily?day=${c.day}&check=${c.id}`} title="Open this day in the Ledger">
+                              {prettyDay(c.day)}
+                            </Link>
+                          ) : prettyDay(c.day)}
                         </td>
                         <td data-label="Check Date">{c.checkDate ? prettyDay(c.checkDate) : '—'}</td>
                         <td data-label="Payee / Supplier">{c.payee || '—'}</td>
@@ -355,6 +365,7 @@ export default function CheckPaymentsPage() {
           row={lightbox}
           photoV={photoV[lightbox.id]}
           busy={photoBusy === lightbox.id}
+          manager={manager}
           onClose={() => setLightbox(null)}
           onReplace={handleUpload}
           onRemove={handleRemovePhoto}

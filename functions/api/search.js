@@ -33,7 +33,7 @@ export async function onRequestGet({ env, request, data }) {
   ])
   const [{ receipts, invoices }, checks] = await Promise.all([
     numbers(env, q, manager),
-    manager ? searchChecks(env, q, like) : Promise.resolve([]),
+    searchChecks(env, q, like, manager),
   ])
   return json({
     q, receipts, invoices, checks,
@@ -45,7 +45,7 @@ export async function onRequestGet({ env, request, data }) {
   })
 }
 
-async function searchChecks(env, q, like) {
+async function searchChecks(env, q, like, manager) {
   const bare = q.replace(/^#\s*/, '').replace(/\s+/g, '')
   const checkLike = `%${bare}%`
   const { results } = await env.DB.prepare(`SELECT id, day, check_date, check_no, payee, particulars, amount_cents, photo_key
@@ -61,7 +61,7 @@ async function searchChecks(env, q, like) {
     particulars: x.particulars || '',
     amount: x.amount_cents / 100,
     photo: !!x.photo_key,
-    to: `/finances/daily?day=${x.day}&check=${x.id}`,
+    to: manager ? `/finances/daily?day=${x.day}&check=${x.id}` : `/finances/checks?q=${encodeURIComponent(x.check_no || x.payee || '')}`,
   }))
 }
 
