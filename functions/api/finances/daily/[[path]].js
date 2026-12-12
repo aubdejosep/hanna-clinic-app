@@ -39,7 +39,7 @@ const money = (v) => { if (v === null || v === undefined || v === '') return nul
 const manilaToday = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10)
 
 const PAID_WITH = ['cash', 'gcash', 'bank', 'maribank', 'card', 'qrph', 'none']
-const MANAGER_ONLY = ['remits', 'import', 'imports', 'overview', 'commissions', 'copy', 'clear', 'restore']
+const MANAGER_ONLY = ['remits', 'checks', 'check-photos', 'import', 'imports', 'overview', 'commissions', 'copy', 'clear', 'restore']
 const PHOTO_MAX = 8 * 1024 * 1024
 const TABLES = {
   lines: {
@@ -82,6 +82,32 @@ const TABLES = {
     },
     shape: (r) => ({ id: r.id, day: r.day, kind: r.kind, amountCents: r.amount_cents, remittedBy: r.remitted_by || '' }),
   },
+  checks: {
+    table: 'cash_checks', entity: 'cash_check',
+    fields(b, errors) {
+      const amount = money(b.amountCents)
+      if (Number.isNaN(amount)) errors.amountCents = 'Enter the amount as a number, e.g. 11430.'
+      const checkDate = b.checkDate ? String(b.checkDate).trim() : ''
+      if (checkDate && !isDay(checkDate)) errors.checkDate = 'Enter Check Date as YYYY-MM-DD.'
+      return {
+        check_no: clean(b.checkNo, 60) || null,
+        check_date: checkDate || null,
+        payee: clean(b.payee, 160) || null,
+        particulars: clean(b.particulars, 300) || null,
+        amount_cents: amount ?? 0,
+      }
+    },
+    shape: (r) => ({
+      id: r.id,
+      day: r.day,
+      checkDate: r.check_date || '',
+      checkNo: r.check_no || '',
+      payee: r.payee || '',
+      particulars: r.particulars || '',
+      amountCents: r.amount_cents,
+      photo: !!r.photo_key,
+    }),
+  },
 }
 
 export async function onRequest({ request, env, params, data }) {
@@ -103,23 +129,24 @@ export async function onRequest({ request, env, params, data }) {
     if (!manager && from !== to) return fail(403, 'Choose one day at a time.')
     const book = bookOf(u.get('book'))
     const q = (t, order) => env.DB.prepare(`SELECT * FROM ${t} WHERE branch_id = 1 AND book = ? AND day BETWEEN ? AND ? AND deleted_at IS NULL ORDER BY day, ${order}`).bind(book, from, to)
-    const [l, e, r, it] = await env.DB.batch([q('cash_lines', 'sort, id'), q('cash_expenses', 'id'),
+    const [l, e, r, it, ck] = await env.DB.batch([q('cash_lines', 'sort, id'), q('cash_expenses', 'id'),
       env.DB.prepare(`SELECT * FROM cash_remits WHERE branch_id = 1 AND day BETWEEN ? AND ? AND deleted_at IS NULL AND ? = 'owner' ORDER BY day, kind, id`).bind(from, to, book),
-      env.DB.prepare(`SELECT i.* FROM cash_line_items i JOIN cash_lines l ON l.id = i.line_id WHERE l.branch_id = 1 AND l.book = ? AND l.day BETWEEN ? AND ? AND l.deleted_at IS NULL AND i.deleted_at IS NULL ORDER BY i.sort, i.id`).bind(book, from, to)])
+      env.DB.prepare(`SELECT i.* FROM cash_line_items i JOIN cash_lines l ON l.id = i.line_id WHERE l.branch_id = 1 AND l.book = ? AND l.day BETWEEN ? AND ? AND l.deleted_at IS NULL AND i.deleted_at IS NULL ORDER BY i.sort, i.id`).bind(book, from, to),
+      env.DB.prepare(`SELECT * FROM cash_checks WHERE branch_id = 1 AND day BETWEEN ? AND ? AND deleted_at IS NULL AND ? = 'owner' ORDER BY day, id`).bind(from, to, book)])
     // The Ledger's rows show the photo staff attached to the same receipt number.
     const staffPhotos = book === 'owner' ? await photosByNumber(env, l.results) : {}
     const items = {}
     for (const i of it.results) (items[i.line_id] ||= []).push(itemShape(i))
     const sum = from === to ? await env.DB.prepare('SELECT * FROM cash_summaries WHERE branch_id = 1 AND day = ? AND deleted_at IS NULL').bind(from).first() : null
     const cleared = manager && from === to ? await lastClear(env, from, book) : null
-    return json({ from, to, cleared, summary: sum ? summaryShape(sum) : null, book, lines: l.results.map((x) => ({ ...TABLES.lines.shape({ ...x, items: items[x.id] }), staffPhoto: staffPhotos[x.receipt_no || ''] || staffPhotos[x.receipt_qr || ''] || null })), expenses: e.results.map(TABLES.expenses.shape), remits: r.results.map(TABLES.remits.shape) })
+    return json({ from, to, cleared, summary: sum ? summaryShape(sum) : null, book, lines: l.results.map((x) => ({ ...TABLES.lines.shape({ ...x, items: items[x.id] }), staffPhoto: staffPhotos[x.receipt_no || ''] || staffPhotos[x.receipt_qr || ''] || null })), expenses: e.results.map(TABLES.expenses.shape), remits: r.results.map(TABLES.remits.shape), checks: ck.results.map(TABLES.checks.shape) })
   }
 
   // GET /master?q&from&to&kind=QR|OR&sort=desc|asc&page -> Finances ▸ Master List: every receipt with a number, one
   // card per receipt number (owners and admins: the Ledger's and staff's rows combined, the Ledger's figures first;
   // staff: their own rows only), with its items and photo. Read only.
   if (what === 'master' && method === 'GET') return masterList(env, new URL(request.url).searchParams, manager)
-  // GET /days?from&to&book -> the days that have receipts or expenses in that record (the calendar marks them).
+  // GET /days?from&to&book -> the days that have receipts, expenses, or checks in that record (the calendar marks them).
   if (what === 'days' && method === 'GET') {
     const u = new URL(request.url).searchParams
     const from = u.get('from')
@@ -127,10 +154,12 @@ export async function onRequest({ request, env, params, data }) {
     if (!isDay(from) || !isDay(to) || from > to || (new Date(to) - new Date(from)) / 864e5 > 62) return fail(400, 'Choose up to two months.')
     const book = bookOf(u.get('book'))
     const { results } = await env.DB.prepare(`SELECT day FROM cash_lines WHERE branch_id = 1 AND book = ?1 AND deleted_at IS NULL AND day BETWEEN ?2 AND ?3
-      UNION SELECT day FROM cash_expenses WHERE branch_id = 1 AND book = ?1 AND deleted_at IS NULL AND day BETWEEN ?2 AND ?3`).bind(book, from, to).all()
+      UNION SELECT day FROM cash_expenses WHERE branch_id = 1 AND book = ?1 AND deleted_at IS NULL AND day BETWEEN ?2 AND ?3
+      UNION SELECT day FROM cash_checks WHERE branch_id = 1 AND ?1 = 'owner' AND deleted_at IS NULL AND day BETWEEN ?2 AND ?3`).bind(book, from, to).all()
     return json({ days: results.map((r) => r.day) })
   }
   if (what === 'photos') return photoRoute(env, data.staff, request, method, id, manager)
+  if (what === 'check-photos') return checkPhotoRoute(env, data.staff, request, method, id)
   if (what === 'clear' && method === 'POST') return clearDay(env, data.staff, (await readJson(request)) || {})
   if (what === 'restore' && method === 'POST') return restoreDay(env, data.staff, (await readJson(request)) || {})
   if (what === 'copy' && method === 'POST') return copyStaffDay(env, data.staff, (await readJson(request)) || {})
@@ -192,8 +221,9 @@ export async function onRequest({ request, env, params, data }) {
   if (what === 'imports' && method === 'POST' && id && action === 'undo') return undoImport(env, data.staff, id)
   const t = TABLES[what]
   if (!t) return fail(404, 'Not found.')
+  const noBook = what === 'remits' || what === 'checks'
   if (method === 'DELETE' && id) {
-    const gone = await env.DB.prepare(`UPDATE ${t.table} SET deleted_at = ?, deleted_by = ? WHERE id = ? AND deleted_at IS NULL${what === 'remits' ? '' : ` AND ${mine}`}`).bind(now, who, id).run()
+    const gone = await env.DB.prepare(`UPDATE ${t.table} SET deleted_at = ?, deleted_by = ? WHERE id = ? AND deleted_at IS NULL${noBook ? '' : ` AND ${mine}`}`).bind(now, who, id).run()
     if (!gone.meta?.changes) return fail(404, 'This row was not found. Reload the page.')
     await audit(env, data.staff.email, 'delete', t.entity, id)
     return json({ ok: true })
@@ -204,7 +234,7 @@ export async function onRequest({ request, env, params, data }) {
   if (!isDay(b.day)) errors.day = 'Enter the date.'
   if (Object.keys(errors).length) return fail(400, Object.values(errors)[0], { errors })
   f.day = b.day
-  if (what !== 'remits' && method === 'POST') f.book = bookOf(b.book)
+  if (!noBook && method === 'POST') f.book = bookOf(b.book)
   const cols = Object.keys(f)
   if (method === 'POST') {
     const extra = what === 'lines' ? ', sort' : ''
@@ -215,7 +245,7 @@ export async function onRequest({ request, env, params, data }) {
     return json({ row: t.shape(row) }, 201)
   }
   if (method === 'PATCH' && id) {
-    const row = await env.DB.prepare(`UPDATE ${t.table} SET ${cols.map((c) => `${c} = ?`).join(', ')}, updated_at = ?, updated_by = ? WHERE id = ? AND deleted_at IS NULL${what === 'remits' ? '' : ` AND ${mine}`} RETURNING *`)
+    const row = await env.DB.prepare(`UPDATE ${t.table} SET ${cols.map((c) => `${c} = ?`).join(', ')}, updated_at = ?, updated_by = ? WHERE id = ? AND deleted_at IS NULL${noBook ? '' : ` AND ${mine}`} RETURNING *`)
       .bind(...cols.map((c) => f[c]), now, who, id).first()
     if (!row) return fail(404, 'This row was not found. Reload the page.')
     await audit(env, data.staff.email, 'update', t.entity, id)
@@ -440,6 +470,36 @@ async function photoRoute(env, staff, request, method, lineId, manager) {
   await env.PHOTOS.put(key, body, { httpMetadata: { contentType: type } })
   await env.DB.prepare('UPDATE cash_lines SET photo_key = ?, photo_type = ?, updated_at = ?, updated_by = ? WHERE id = ?').bind(key, type, new Date().toISOString(), staff.name, line.id).run()
   await audit(env, staff.email, line.photo_key ? 'replace_photo' : 'add_photo', 'cash_line', line.id)
+  return json({ ok: true })
+}
+
+// ---------- A check payment's photo (owners and admins) ----------
+async function checkPhotoRoute(env, staff, request, method, checkId) {
+  if (!checkId) return fail(404, 'Not found.')
+  if (!env.PHOTOS) return fail(503, "Photo storage isn't connected yet.")
+  const row = await env.DB.prepare('SELECT id, day, photo_key, photo_type FROM cash_checks WHERE id = ? AND branch_id = 1 AND deleted_at IS NULL').bind(checkId).first()
+  if (!row) return fail(404, 'This check payment was not found. Reload the page.')
+  if (method === 'GET') {
+    if (!row.photo_key) return fail(404, 'This check has no photo.')
+    const obj = await env.PHOTOS.get(row.photo_key)
+    if (!obj) return fail(404, "This photo hasn't been uploaded yet.")
+    return new Response(obj.body, { headers: { 'Content-Type': row.photo_type || 'image/jpeg', 'Cache-Control': 'private, max-age=3600', 'Content-Length': String(obj.size) } })
+  }
+  if (method === 'DELETE') {
+    await env.DB.prepare('UPDATE cash_checks SET photo_key = NULL, photo_type = NULL, updated_at = ?, updated_by = ? WHERE id = ?').bind(new Date().toISOString(), staff.name, row.id).run()
+    await audit(env, staff.email, 'remove_photo', 'cash_check', row.id)
+    return json({ ok: true })
+  }
+  if (method !== 'POST') return fail(405, 'Not allowed.')
+  const type = (request.headers.get('Content-Type') || '').split(';')[0].trim()
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(type)) return fail(400, 'Upload a photo (JPG, PNG or WebP).')
+  const body = await request.arrayBuffer()
+  if (!body.byteLength) return fail(400, 'The photo was empty. Try again.')
+  if (body.byteLength > PHOTO_MAX) return fail(400, 'This photo is too big (over 8 MB). Try again: the app makes photos smaller first.')
+  const key = `checks/${row.day}/${row.id}-${Date.now()}.${type.split('/')[1].replace('jpeg', 'jpg')}`
+  await env.PHOTOS.put(key, body, { httpMetadata: { contentType: type } })
+  await env.DB.prepare('UPDATE cash_checks SET photo_key = ?, photo_type = ?, updated_at = ?, updated_by = ? WHERE id = ?').bind(key, type, new Date().toISOString(), staff.name, row.id).run()
+  await audit(env, staff.email, row.photo_key ? 'replace_photo' : 'add_photo', 'cash_check', row.id)
   return json({ ok: true })
 }
 

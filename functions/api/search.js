@@ -8,11 +8,12 @@ import { localMobile } from '../../lib/clients.js'
 
 export async function onRequestGet({ env, request, data }) {
   const q = String(new URL(request.url).searchParams.get('q') || '').trim().slice(0, 60)
-  if (q.length < 2) return json({ q, owners: [], pets: [], products: [], services: [], receipts: [], invoices: [] })
+  if (q.length < 2) return json({ q, owners: [], pets: [], products: [], services: [], receipts: [], invoices: [], checks: [] })
   const like = likePattern(q)
   const digits = q.replace(/\D/g, '')
   const mobile = normalizeMobile(q)
   const phone = digits.length >= 4 ? `%${digits.replace(/^0/, '')}%` : '-'
+  const manager = canManage(data.staff)
   const [owners, pets, products, services] = await env.DB.batch([
     env.DB.prepare(`SELECT o.id, o.full_name, o.customer_no, o.mobile, o.email,
         (SELECT COUNT(*) FROM pets p WHERE p.owner_id = o.id AND p.deleted_at IS NULL) AS pets
@@ -30,15 +31,38 @@ export async function onRequestGet({ env, request, data }) {
         OR EXISTS (SELECT 1 FROM service_variations v WHERE v.service_id = s.id AND v.active = 1 AND v.name LIKE ?1))
       ORDER BY s.name LIKE ?2 DESC, s.name COLLATE NOCASE LIMIT 6`).bind(like, `${q}%`),
   ])
-  const { receipts, invoices } = await numbers(env, q, canManage(data.staff))
+  const [{ receipts, invoices }, checks] = await Promise.all([
+    numbers(env, q, manager),
+    manager ? searchChecks(env, q, like) : Promise.resolve([]),
+  ])
   return json({
-    q, receipts, invoices,
+    q, receipts, invoices, checks,
     owners: owners.results.map((o) => ({ id: o.id, name: o.full_name, customerNo: o.customer_no, mobile: localMobile(o.mobile), email: o.email, pets: o.pets })),
     pets: pets.results.map((p) => ({ id: p.id, name: p.name, species: p.species, breed: p.breed, owner: p.owner_name, deceased: !!p.deceased_on })),
     products: products.results.map((p) => ({ id: p.id, name: p.name, category: p.category, unit: p.unit, price: p.price_cents == null ? null : p.price_cents / 100, onHand: p.counted_at ? p.on_hand : null })),
     services: services.results.map((s) => ({ id: s.id, name: s.name, category: s.category, price: s.price_cents / 100,
       variations: JSON.parse(s.vars || '[]').map((v) => ({ name: v.name, price: v.price / 100 })) })),
   })
+}
+
+async function searchChecks(env, q, like) {
+  const bare = q.replace(/^#\s*/, '').replace(/\s+/g, '')
+  const checkLike = `%${bare}%`
+  const { results } = await env.DB.prepare(`SELECT id, day, check_date, check_no, payee, particulars, amount_cents, photo_key
+    FROM cash_checks WHERE branch_id = 1 AND deleted_at IS NULL
+    AND (replace(COALESCE(check_no, ''), '#', '') LIKE ?1 OR payee LIKE ?2 OR particulars LIKE ?2)
+    ORDER BY day DESC, id DESC LIMIT 8`).bind(checkLike, like).all().catch(() => ({ results: [] }))
+  return results.map((x) => ({
+    id: x.id,
+    day: x.day,
+    checkDate: x.check_date || null,
+    checkNo: x.check_no || '',
+    payee: x.payee || '',
+    particulars: x.particulars || '',
+    amount: x.amount_cents / 100,
+    photo: !!x.photo_key,
+    to: `/finances/daily?day=${x.day}&check=${x.id}`,
+  }))
 }
 
 // Receipt and invoice numbers: only when the search has 3+ digits.

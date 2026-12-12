@@ -63,7 +63,7 @@ function Money({ m }) {
 // Finances ▸ Ledger on the Overview (owners and admins): its own period (This Week … Last Year, or Custom
 // Dates), compared with the period before; income per day, with Expenses and Commissions as lines you can
 // switch on. The period and the switches are remembered on this device.
-const LEDGER_LINES = [['expenses', 'Expenses', 2], ['commissions', 'Commissions', 3]]
+const LEDGER_LINES = [['expenses', 'Expenses', 2], ['commissions', 'Commissions', 3], ['checks', 'Check Payments', 4]]
 const LEDGER_KEY = 'overview-ledger-lines'
 const LEDGER_RANGE_KEY = 'overview-ledger-range'
 const LEDGER_RANGES = [['this_week', 'This Week'], ['last_week', 'Last Week'], ['this_month', 'This Month'], ['last_month', 'Last Month'],
@@ -115,7 +115,7 @@ function LedgerOverview() {
   return (
     <section className="card">
       <div className="card-head ledger-head">
-        <div><h2>Ledger</h2><p>From Finances ▸ Ledger: Total Income, Expenses and Commissions as typed or imported there. Owners and admins only.</p></div>
+        <div><h2>Ledger</h2><p>From Finances ▸ Ledger: Total Income, Expenses, Commissions and Check Payments (PO) as typed or imported there. Owners and admins only.</p></div>
         <Link className="text-btn" to="/finances/daily">Open Ledger</Link>
       </div>
       <div className="card-pad ledger-range">
@@ -137,11 +137,12 @@ function LedgerOverview() {
       {!l ? <div className="card-pad"><PawLoader label="Adding up the Ledger…" /></div> : (
         <div style={{ opacity: fresh ? 1 : 0.5, transition: 'opacity .15s' }}>
           <div className="card-pad" style={{ paddingTop: 0 }}>
-            {!l.days && !l.prev.income && !l.prev.expenses ? <p className="muted" style={{ margin: 0 }}>Nothing in the Ledger for these dates.</p> : (
+            {!l.days && !l.prev.income && !l.prev.expenses && !l.prev.checks ? <p className="muted" style={{ margin: 0 }}>Nothing in the Ledger for these dates.</p> : (
               <div className="ledger-totals">
                 <div><span className="label">Income</span><strong>{peso(l.cur.income)}</strong><span className="stat-note">{vs(l.cur.income, l.prev.income)}</span></div>
                 <div><span className="label">Expenses</span><strong>{peso(l.cur.expenses)}</strong><span className="stat-note">{vs(l.cur.expenses, l.prev.expenses)}</span></div>
                 <div><span className="label">Commissions</span><strong>{peso(l.cur.commissions)}</strong><span className="stat-note">{vs(l.cur.commissions, l.prev.commissions)}</span></div>
+                <div><span className="label">Check Payments (PO)</span><strong>{peso(l.cur.checks)}</strong><span className="stat-note">{vs(l.cur.checks, l.prev.checks)}</span></div>
                 <div><span className="label">Income Less Expenses</span><strong>{peso(l.cur.income - l.cur.expenses)}</strong><span className="stat-note">{l.days} day{l.days === 1 ? '' : 's'} in the Ledger</span></div>
               </div>
             )}

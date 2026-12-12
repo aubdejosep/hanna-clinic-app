@@ -2,7 +2,7 @@
 // variations and prices) in one list. "/" jumps to it; arrows and Enter pick a result.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { BookOpen, Camera, FileText, Package, PawPrint, Receipt, Search, Stethoscope, UserRound, X } from 'lucide-react'
+import { BookOpen, Camera, FileText, Landmark, Package, PawPrint, Receipt, Search, Stethoscope, UserRound, X } from 'lucide-react'
 import { PetAvatar } from './ui.jsx'
 import { api } from '../lib/api.js'
 import { useDebounced } from '../lib/useApi.js'
@@ -55,6 +55,7 @@ export default function OmniSearch({ mobile }) {
     ...guides.map((g) => ({ key: `g${g.guide.id}-${g.step.title}`, group: 'Guides', to: g.to, g })),
     ...(!data ? [] : [
     ...(data.receipts || []).map((r) => ({ key: `r${r.id}`, group: 'Receipts', to: r.to, r })),
+    ...(data.checks || []).map((c) => ({ key: `c${c.id}`, group: 'Check Payments', to: c.to, c })),
     ...(data.invoices || []).map((v) => ({ key: `v${v.key}`, group: 'Invoices', to: v.to, v })),
     ...data.owners.map((o) => ({ key: `o${o.id}`, group: 'Pet Owners', to: `/clients/${o.id}`, o })),
     ...data.pets.map((p) => ({ key: `p${p.id}`, group: 'Pets', to: `/pets/${p.id}`, p })),
@@ -75,9 +76,9 @@ export default function OmniSearch({ mobile }) {
   const showList = open && q.length >= 2
   const results = showList && (
     <div className="omni-results" role="listbox" id="omni-list" aria-label="Search results">
-      {data && !items.length && !busy && <p className="omni-empty">Nothing matches “{q}”. Try part of a name, a mobile number, a receipt or invoice number, or a product.</p>}
+      {data && !items.length && !busy && <p className="omni-empty">Nothing matches “{q}”. Try part of a name, a mobile number, a receipt, check or invoice number, or a product.</p>}
       {!data && busy && !items.length && <p className="omni-empty">Searching…</p>}
-      {['Guides', 'Receipts', 'Invoices', 'Pet Owners', 'Pets', 'Medicines & Products', 'Services'].map((g) => {
+      {['Guides', 'Receipts', 'Check Payments', 'Invoices', 'Pet Owners', 'Pets', 'Medicines & Products', 'Services'].map((g) => {
         const list = items.filter((it) => it.group === g)
         if (!list.length) return null
         return (
@@ -89,6 +90,7 @@ export default function OmniSearch({ mobile }) {
                 <button key={it.key} id={`omni-${it.key}`} type="button" role="option" aria-selected={i === at} className="omni-item" onMouseEnter={() => setAt(i)} onClick={() => go(it)}>
                   {it.g && <><span className="omni-icon"><BookOpen aria-hidden /></span><span><strong>{it.g.step.title}</strong><span className="cell-sub">User Guide · {it.g.guide.title}</span></span></>}
                   {it.r && <><span className="omni-icon"><Receipt aria-hidden /></span><span><strong>{it.r.receiptNo ? `OR ${it.r.receiptNo}` : `QR ${it.r.receiptQr}`}{it.r.photo && <Camera className="omni-photo" aria-label="Has a photo" />}</strong><span className="cell-sub">{[it.r.book === 'staff' ? 'Staff’s Receipts' : 'Ledger', prettyDay(it.r.day), it.r.client, it.r.pets, it.r.amount ? peso(it.r.amount) : null].filter(Boolean).join(' · ')}</span></span></>}
+                  {it.c && <><span className="omni-icon"><Landmark aria-hidden /></span><span><strong>{it.c.checkNo ? `Check ${it.c.checkNo}` : 'Check Payment'}{it.c.photo && <Camera className="omni-photo" aria-label="Has a photo" />}</strong><span className="cell-sub">{[it.c.payee, it.c.amount ? peso(it.c.amount) : null, `Released ${prettyDay(it.c.day)}`, it.c.checkDate && it.c.checkDate !== it.c.day ? `Check Date ${prettyDay(it.c.checkDate)}` : null, it.c.particulars].filter(Boolean).join(' · ')}</span></span></>}
                   {it.v && <><span className="omni-icon"><FileText aria-hidden /></span><span><strong>Invoice {it.v.invoiceNo}</strong><span className="cell-sub">{[it.v.day && prettyDay(it.v.day), it.v.client, it.v.pet, it.v.amount != null && peso(it.v.amount), it.v.unpaid && 'Unpaid', it.v.source === 'old' ? 'Old system' : 'Visit'].filter(Boolean).join(' · ')}</span></span></>}
                   {it.o && <><span className="omni-icon"><UserRound aria-hidden /></span><span><strong>{it.o.name}</strong><span className="cell-sub">{[it.o.customerNo, it.o.mobile, it.o.email, `${it.o.pets} pet${it.o.pets === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</span></span></>}
                   {it.p && <><PetAvatar species={it.p.species} /><span><strong>{it.p.name}</strong><span className="cell-sub">{[it.p.breed, it.p.owner, it.p.deceased && 'Passed away'].filter(Boolean).join(' · ')}</span></span></>}
@@ -120,7 +122,7 @@ export default function OmniSearch({ mobile }) {
     <div className="search omni-field">
       <Search aria-hidden />
       <label className="sr-only" htmlFor="omni">Search Everything</label>
-      <input id="omni" ref={input} type="search" value={text} autoComplete="off" autoFocus={!!mobile} placeholder="Search owners, pets, receipt no., products"
+      <input id="omni" ref={input} type="search" value={text} autoComplete="off" autoFocus={!!mobile} placeholder="Search owners, pets, receipt/check no., products"
         onChange={(e) => { setText(e.target.value); setOpen(true) }} onFocus={() => setOpen(true)} onKeyDown={onKey}
         role="combobox" aria-expanded={!!showList} aria-controls="omni-list" aria-activedescendant={items[at] ? `omni-${items[at].key}` : undefined} />
       {!mobile && !text && <kbd className="omni-kbd" aria-hidden>/</kbd>}

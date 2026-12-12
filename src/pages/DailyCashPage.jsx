@@ -19,6 +19,7 @@ import { useSuggest } from '../components/ItemSuggest.jsx'
 import { mergePetName, useOwnerSuggest, usePetSuggest } from '../components/ClientSuggest.jsx'
 import LedgerCompare from '../components/LedgerCompare.jsx'
 import { ClearDayButton, ClearedBanner } from '../components/ClearDay.jsx'
+import CheckPayments from '../components/CheckPayments.jsx'
 
 export const peso = (c) => `${Number(c || 0) < 0 ? '−' : ''}₱${(Math.abs(Number(c || 0)) / 100).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
 const toPesos = (c) => (c == null ? '' : String(Math.round(c) / 100))
@@ -365,9 +366,14 @@ export function Grid({ kind, rows, day, single, onSaved, config, prepare, highli
 export default function DailyCashPage() {
   const staff = useStaff()
   const [params] = useSearchParams()
-  const startDay = /^\d{4}-\d{2}-\d{2}$/.test(params.get('day') || '') ? params.get('day') : today() // ?day= from the Receipts page
+  const paramDay = /^\d{4}-\d{2}-\d{2}$/.test(params.get('day') || '') ? params.get('day') : null
+  const startDay = paramDay || today() // ?day= from Receipts or OmniSearch
+  const highlightCheck = Number(params.get('check')) || null
   const [from, setFrom] = useState(startDay)
   const [to, setTo] = useState(startDay)
+  useEffect(() => {
+    if (paramDay && (paramDay !== from || paramDay !== to)) { setFrom(paramDay); setTo(paramDay) }
+  }, [paramDay]) // eslint-disable-line react-hooks/exhaustive-deps
   const [calOpen, setCalOpen] = useState(false)
   const [importing, setImporting] = useState(false)
   const [comparing, setComparing] = useState(false)
@@ -440,6 +446,7 @@ export default function DailyCashPage() {
             <Grid key={`e-${from}-${to}-${gen}`} kind="expenses" rows={data.expenses} day={to} single={single} onSaved={refreshed} />
             <Grid key={`r-${from}-${to}-${gen}`} kind="remits" rows={data.remits} day={to} single={single} onSaved={refreshed} />
           </div>
+          <CheckPayments key={`ck-${from}-${to}-${gen}`} rows={data.checks || []} day={to} single={single} highlightId={highlightCheck} onSaved={refreshed} />
         </div>
       )}
     </>
