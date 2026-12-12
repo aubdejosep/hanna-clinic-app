@@ -899,6 +899,14 @@ a.banner:hover { box-shadow: inset 0 0 0 1px var(--apricot); }
 .ledger-totals > div { display: grid; gap: 2px; min-width: 150px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .ledger-totals strong { color: var(--heading); font-size: var(--fs-h3); }
 .ledger-toggles { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
+.ledger-daily-wrap { max-height: 440px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.ledger-daily-wrap .table { min-width: 640px; }
+.ledger-daily-wrap .table thead th { position: sticky; top: 0; z-index: 1; background: var(--surface-alt); white-space: nowrap; }
+.ledger-daily-wrap .table tfoot td { position: sticky; bottom: 0; background: var(--surface-alt); font-weight: 700; color: var(--heading); white-space: nowrap; }
+.ledger-daily-wrap .table td { white-space: nowrap; }
+.ledger-daily-wrap .table tbody tr { cursor: default; }
+.ledger-daily-wrap .table a { color: var(--heading); font-weight: 600; text-decoration: none; }
+.ledger-daily-wrap .table a:hover { text-decoration: underline; }
 .chart-empty { margin: 0; }
 .barlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .barlist li { display: grid; grid-template-columns: minmax(90px, 140px) minmax(0, 1fr) 44px; align-items: center; gap: 10px; font-size: var(--fs-small); }

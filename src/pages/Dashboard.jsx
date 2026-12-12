@@ -27,7 +27,7 @@ function Stat({ icon: Icon, label, value }) {
   )
 }
 
-const peso = (n) => `₱${Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+const peso = (n) => `${Number(n || 0) < 0 ? '−' : ''}₱${Math.abs(Number(n || 0)).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
 // Owners and admins only (the server sends `money` to no one else).
 function Money({ m }) {
@@ -112,6 +112,7 @@ function LedgerOverview() {
   const series = [{ key: 'income', label: 'Income', color: 1, points: points('income') },
     ...LEDGER_LINES.filter(([k]) => on[k]).map(([k, label, color]) => ({ key: k, label, color, points: points(k) }))]
   const fresh = l && l.range.from === r.from && l.range.to === r.to
+  const dailyRows = (l?.perDay || []).filter((d) => d.income || d.expenses || d.commissions || d.checks)
   return (
     <section className="card">
       <div className="card-head ledger-head">
@@ -156,6 +157,53 @@ function LedgerOverview() {
             </div>
             <MultiLine series={series} labelOf={shortDay} />
           </div>
+          {dailyRows.length > 0 && (
+            <div className="card-pad" style={{ borderTop: '1px solid var(--border)' }}>
+              <div className="ledger-toggles">
+                <span className="label" style={{ marginRight: 'auto' }}>Daily Breakdown</span>
+                <span className="cell-sub">{dailyRows.length} day{dailyRows.length === 1 ? '' : 's'} · click a date to open its Ledger</span>
+              </div>
+              <div className="ledger-daily-wrap">
+                <table className="table table-compact">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th className="num">Income</th>
+                      <th className="num">Expenses</th>
+                      <th className="num">Commissions</th>
+                      <th className="num">Check Payments</th>
+                      <th className="num">Net Income</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dailyRows.map((d) => {
+                      const net = d.income - d.expenses - d.commissions - d.checks
+                      return (
+                        <tr key={d.day}>
+                          <td><Link to={`/finances/daily?day=${d.day}`}>{prettyDay(d.day)}</Link></td>
+                          <td className="num">{d.income ? peso(d.income) : '—'}</td>
+                          <td className="num">{d.expenses ? peso(d.expenses) : '—'}</td>
+                          <td className="num">{d.commissions ? peso(d.commissions) : '—'}</td>
+                          <td className="num">{d.checks ? peso(d.checks) : '—'}</td>
+                          <td className="num">{peso(net)}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td>Total</td>
+                      <td className="num">{peso(l.cur.income)}</td>
+                      <td className="num">{peso(l.cur.expenses)}</td>
+                      <td className="num">{peso(l.cur.commissions)}</td>
+                      <td className="num">{peso(l.cur.checks)}</td>
+                      <td className="num">{peso(l.cur.income - l.cur.expenses - l.cur.commissions - l.cur.checks)}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </section>
