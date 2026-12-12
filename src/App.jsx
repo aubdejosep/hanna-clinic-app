@@ -30,6 +30,7 @@ import TransactionsPage from './pages/TransactionsPage.jsx'
 import ReceiptsPage from './pages/ReceiptsPage.jsx'
 import ReceiptMasterPage from './pages/ReceiptMasterPage.jsx'
 import DailyCashPage from './pages/DailyCashPage.jsx'
+import CheckPaymentsPage from './pages/CheckPaymentsPage.jsx'
 import BackupsPage from './pages/BackupsPage.jsx'
 import SmsLogsPage from './pages/SmsLogsPage.jsx'
 import CampaignsPage from './pages/CampaignsPage.jsx'
@@ -110,6 +111,7 @@ export default function App() {
         <Route path="finances/transactions" element={<TransactionsPage />} />
         <Route path="finances/daily" element={<DailyCashPage />} />
         <Route path="finances/commissions" element={<CommissionsPage />} />
+        <Route path="finances/checks" element={<CheckPaymentsPage />} />
         <Route path="finances/receipts" element={<ReceiptsPage />} />
         <Route path="finances/master" element={<ReceiptMasterPage />} />
         <Route path="prescription/medications" element={<MedicationsPage />} />

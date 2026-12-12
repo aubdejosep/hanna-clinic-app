@@ -55,6 +55,7 @@ const NAV = [
     { to: '/finances/master', label: 'Master List' },
     { to: '/finances/daily', label: 'Ledger', owners: true },
     { to: '/finances/commissions', label: 'Commissions', owners: true },
+    { to: '/finances/checks', label: 'Check Payments', owners: true },
     { to: '/finances/transactions', label: 'Transactions', owners: true },
     { to: '/finances/balances', label: 'Balances' },
   ] },

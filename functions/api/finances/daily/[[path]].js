@@ -218,6 +218,32 @@ export async function onRequest({ request, env, params, data }) {
     if ((new Date(r.to) - new Date(r.from)) / 864e5 > 1100) return fail(400, 'Choose up to 3 years at a time.')
     return json(await ledgerOverview(env, r))
   }
+  if (what === 'checks' && method === 'GET' && !id) {
+    const u = new URL(request.url).searchParams
+    const from = u.get('from') || ''
+    const to = u.get('to') || ''
+    const by = u.get('by') === 'check_date' ? 'check_date' : 'released'
+    const q = (u.get('q') || '').trim()
+    if ((from && !isDay(from)) || (to && !isDay(to)) || (from && to && from > to)) return fail(400, 'Choose a valid start and end date.')
+    const dateCol = by === 'check_date' ? 'COALESCE(check_date, day)' : 'day'
+    const where = ['branch_id = 1', 'deleted_at IS NULL']
+    const binds = []
+    if (from) { where.push(`${dateCol} >= ?`); binds.push(from) }
+    if (to) { where.push(`${dateCol} <= ?`); binds.push(to) }
+    if (q) {
+      const bare = q.replace(/^#/, '')
+      const pat = likePattern(q)
+      const barePat = likePattern(bare)
+      where.push("(check_no LIKE ? ESCAPE '\\' OR payee LIKE ? ESCAPE '\\' OR particulars LIKE ? ESCAPE '\\')")
+      binds.push(barePat, pat, pat)
+    }
+    const { results } = await env.DB.prepare(
+      `SELECT * FROM cash_checks WHERE ${where.join(' AND ')} ORDER BY ${dateCol} DESC, id DESC LIMIT 500`,
+    ).bind(...binds).all()
+    const checks = results.map(TABLES.checks.shape)
+    const totalCents = checks.reduce((s, c) => s + (c.amountCents || 0), 0)
+    return json({ checks, totalCents, by, from: from || null, to: to || null })
+  }
   if (what === 'imports' && method === 'POST' && id && action === 'undo') return undoImport(env, data.staff, id)
   const t = TABLES[what]
   if (!t) return fail(404, 'Not found.')
