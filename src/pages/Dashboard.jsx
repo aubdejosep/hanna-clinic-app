@@ -143,7 +143,7 @@ function LedgerOverview() {
                 <div><span className="label">Expenses</span><strong>{peso(l.cur.expenses)}</strong><span className="stat-note">{vs(l.cur.expenses, l.prev.expenses)}</span></div>
                 <div><span className="label">Commissions</span><strong>{peso(l.cur.commissions)}</strong><span className="stat-note">{vs(l.cur.commissions, l.prev.commissions)}</span></div>
                 <div><span className="label">Check Payments (PO)</span><strong>{peso(l.cur.checks)}</strong><span className="stat-note">{vs(l.cur.checks, l.prev.checks)}</span></div>
-                <div><span className="label">Income Less Expenses</span><strong>{peso(l.cur.income - l.cur.expenses)}</strong><span className="stat-note">{l.days} day{l.days === 1 ? '' : 's'} in the Ledger</span></div>
+                <div><span className="label">Net Income</span><strong>{peso(l.cur.income - l.cur.expenses - l.cur.commissions - l.cur.checks)}</strong><span className="stat-note">{l.days} day{l.days === 1 ? '' : 's'} in the Ledger</span></div>
               </div>
             )}
           </div>
