@@ -52,12 +52,12 @@ const NAV = [
   ] },
   { label: 'Finances', icon: FinancesCoinsIcon, children: [
     { to: '/finances/receipts', label: 'Receipts' },
-    { to: '/finances/master', label: 'Master List' },
     { to: '/finances/daily', label: 'Ledger', owners: true },
     { to: '/finances/commissions', label: 'Commissions', owners: true },
-    { to: '/finances/checks', label: 'Check Payments', owners: true },
     { to: '/finances/transactions', label: 'Transactions', owners: true },
     { to: '/finances/balances', label: 'Balances' },
+    { to: '/finances/master', label: 'All Receipts' },
+    { to: '/finances/checks', label: 'All Checks', owners: true },
   ] },
   { to: '/guide', label: 'User Guide', icon: GuideCompassIcon },
 ]

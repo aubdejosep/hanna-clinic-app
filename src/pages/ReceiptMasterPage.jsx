@@ -115,7 +115,7 @@ export default function ReceiptMasterPage() {
   const list = data?.key === key ? data.receipts : null
   return (
     <>
-      <PageHead crumbs={[{ label: 'Finances' }, { label: 'Master List' }]} title="Master List"
+      <PageHead crumbs={[{ label: 'Finances' }, { label: 'All Receipts' }]} title="All Receipts"
         intro={`Every receipt logged${manager ? ' (Receipts and the Ledger)' : ''}, by receipt number. Tap one to see it. To change a receipt, open its day on ${manager ? 'Receipts or the Ledger' : 'Receipts'}.`} />
       <div className="ml-bar">
         <label className="ml-search">
