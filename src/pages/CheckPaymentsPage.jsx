@@ -194,12 +194,11 @@ export default function CheckPaymentsPage() {
       crumbs={[{ label: 'Finances' }, { label: 'All Checks' }]}
       title="All Checks"
       intro="All Purchase Order check payments across every date. Checks and photos added here automatically appear on that Date Released in the Ledger."
-      actions={(
-        <button type="button" className="btn" onClick={() => setAdding((o) => !o)} aria-expanded={adding}>
-          <Plus aria-hidden /> Add Check
-        </button>
-      )}
-    />
+    >
+      <button type="button" className="btn" onClick={() => setAdding((o) => !o)} aria-expanded={adding}>
+        <Plus aria-hidden /> Add Check
+      </button>
+    </PageHead>
   )
 
   async function handleUpload(row, file) {
@@ -259,9 +258,9 @@ export default function CheckPaymentsPage() {
       <section className="card card-pad stack" style={{ gap: 12 }}>
         <div className="cm-dates">
           <Field label="Search">{(a) => (
-            <div className="search" style={{ minWidth: 220 }}>
+            <div className="search" style={{ minWidth: 240 }}>
               <Search aria-hidden />
-              <input {...a} type="search" value={query} placeholder="Check no., payee, particulars…" onChange={(e) => setQuery(e.target.value)} />
+              <input {...a} type="search" value={query} placeholder="Check no., payee, particulars…" style={{ paddingLeft: 40 }} onChange={(e) => setQuery(e.target.value)} />
             </div>
           )}</Field>
           <Field label="Filter By">{(a) => (
