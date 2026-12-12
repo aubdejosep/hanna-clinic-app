@@ -21,7 +21,9 @@
     "set-password": "node scripts/set-password.mjs"
   },
   "dependencies": {
+    "fflate": "^0.8.4",
     "lucide-react": "^1.70.0",
+    "pdfjs-dist": "^4.10.38",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

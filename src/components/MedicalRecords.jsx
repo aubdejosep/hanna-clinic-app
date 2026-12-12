@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, ClipboardList, Download, FileHeart, History, Image, LayoutGrid, List, NotebookPen, Package, Pencil, Pill, Plus, Search, Stethoscope, Syringe, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ClipboardList, Download, FileHeart, FileUp, History, Image, LayoutGrid, List, NotebookPen, Package, Pencil, Pill, Plus, Search, Stethoscope, Syringe, X } from 'lucide-react'
 import { Empty, ErrorNote, Pager, Panel, PawLoader, useToast } from './ui.jsx'
 import WritePanel, { KINDS, WRITERS } from './RecordEntryEditor.jsx'
+import ImportPetRecords from './ImportPetRecords.jsx'
 import { useApi } from '../lib/useApi.js'
 import { canManage, useStaff } from '../lib/staff.js'
 import { prettyDay } from '../lib/format.js'
@@ -379,11 +380,15 @@ function RecordCardButton({ r, current, onOpen }) {
 }
 
 export function MedicalHistory({ pet, data, error, currentDay, currentAppointmentId, onChanged }) {
+  const staff = useStaff()
+  const toast = useToast()
+  const canWrite = WRITERS.includes(staff?.role)
   const [find, setFind] = useState('')
   const [view, setView] = useState('cards')
   const [size, setSize] = useState(6)
   const [page, setPage] = useState(1)
   const [openId, setOpenId] = useState(null)
+  const [importing, setImporting] = useState(false)
   const { hash } = useLocation()
   const q = find.trim().toLowerCase()
   const all = data?.records || []
@@ -403,9 +408,14 @@ export function MedicalHistory({ pet, data, error, currentDay, currentAppointmen
     <section className="card">
       <div className="card-head">
         <div><h2>Medical History</h2><p>{data ? `${all.length} record${all.length === 1 ? '' : 's'} for ${pet.name} · notes, diagnoses, vaccinations and prescriptions` : '…'}</p></div>
+        {canWrite && onChanged && (
+          <button type="button" className="btn btn-sm btn-quiet" onClick={() => setImporting(true)}>
+            <FileUp aria-hidden /> Import PDF / ZIP
+          </button>
+        )}
       </div>
       {error ? <div className="card-pad"><ErrorNote error={error} /></div> : !data ? <PawLoader label="Loading the medical history…" /> : !all.length ? (
-        <Empty icon={FileHeart} title="No medical records" text={`The old system had no records for ${pet.name}.`} />
+        <Empty icon={FileHeart} title="No medical records" text={`No medical records for ${pet.name} yet.`} />
       ) : (
         <>
           <div className="toolbar">
@@ -470,6 +480,7 @@ export function MedicalHistory({ pet, data, error, currentDay, currentAppointmen
         </>
       )}
       {open && <RecordPanel r={open} pet={pet} onClose={() => setOpenId(null)} onChanged={onChanged} />}
+      {importing && <ImportPetRecords pet={pet} onClose={() => setImporting(false)} onDone={(msg) => { setImporting(false); onChanged?.(); toast(msg) }} />}
     </section>
   )
 }
