@@ -13,15 +13,19 @@ export default function ImportPetRecords({ pet, onClose, onDone }) {
   const [progress, setProgress] = useState('')
   const [error, setError] = useState(null)
 
-  async function pickFiles(fileList) {
-    if (!fileList?.length) return
+  async function pickFiles(files) {
+    const list = Array.from(files || [])
+    if (!list.length) return
     setError(null)
     setParsed(null)
     setPhase('reading')
-    setProgress('Reading PDF files…')
+    setProgress(`Reading ${list.length} file${list.length === 1 ? '' : 's'}…`)
     try {
       const { parseVetAssistFiles } = await import('../lib/vetassistPdf.js')
-      const res = await parseVetAssistFiles(fileList)
+      const res = await parseVetAssistFiles(list)
+      if (!res.records.length && !res.errors.length) {
+        res.errors.push('No readable VetAssist PDFs were found in the selected file.')
+      }
       setParsed(res)
       setPhase('ready')
       setProgress('')
@@ -114,7 +118,7 @@ export default function ImportPetRecords({ pet, onClose, onDone }) {
       )}>
       <ErrorNote error={error} />
       <div className="stack" style={{ gap: 14 }}>
-        <input ref={input} type="file" accept=".zip,application/zip,.pdf,application/pdf" multiple hidden onChange={(e) => { pickFiles(e.target.files); e.target.value = '' }} />
+        <input ref={input} type="file" accept=".zip,application/zip,.pdf,application/pdf" multiple hidden onChange={(e) => { const files = Array.from(e.target.files || []); e.target.value = ''; if (files.length) pickFiles(files) }} />
         <div className="inline-row">
           <button type="button" className="btn btn-quiet" onClick={() => input.current?.click()} disabled={busy}>
             <FileUp aria-hidden /> {recs.length ? 'Choose Different Files' : 'Choose VetAssist ZIP or PDFs'}
