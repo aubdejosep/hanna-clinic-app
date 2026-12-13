@@ -26,7 +26,7 @@ export const dismissLabel = (r) => (['low_stock', 'expiring', 'balance'].include
 export const linkOf = (r) => (r.kind === 'low_stock' ? '/inventory?filter=low' : r.kind === 'expiring' ? '/inventory?filter=expiring' : r.kind === 'voided_sale' ? `/inventory?sales=1${r.day ? `&day=${r.day}` : ''}` : r.kind === 'pet_info' ? `/pets/${r.pet.id}` : ['owner_info', 'website_client', 'balance'].includes(r.kind) ? `/clients/${r.owner.id}` : `/appointments/${r.appointmentId}${r.kind === 'unpaid' ? '?pay=1' : r.kind === 'follow_up' ? '?followup=1' : ''}`)
 
 const GROUPS = [
-  { id: 'appointments', label: 'Bookings & Appointments', icon: CalendarDays, kinds: ['online_booking', 'follow_up', 'unpaid', 'dispense', 'no_services', 'no_vet'] },
+  { id: 'appointments', label: 'Bookings & Appointments', icon: CalendarDays, kinds: ['online_booking', 'follow_up', 'unpaid', 'no_services', 'no_vet'] },
   { id: 'pets', label: 'Pets', icon: PawPrint, kinds: ['pet_info'] },
   { id: 'owners', label: 'Owners', icon: UserRound, kinds: ['owner_info', 'website_client', 'balance'] },
   { id: 'inventory', label: 'Inventory & Sales', icon: Package, kinds: ['voided_sale', 'low_stock', 'expiring'] },

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { BalanceCheckInAlert } from './Balances.jsx'
 import { TypingHost } from './ReceiptTyping.jsx'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { BookOpenText, ReceiptText, PanelLeftClose, PanelLeftOpen, ChevronDown, ChevronRight, ChevronsUpDown, LogOut, Menu, MonitorSmartphone, Settings, X } from 'lucide-react'
+import { BookOpenText, ReceiptText, PanelLeftClose, PanelLeftOpen, ChevronDown, ChevronRight, ChevronsUpDown, Images, LogOut, Menu, MonitorSmartphone, Settings, X } from 'lucide-react'
 import { AppointmentsClockIcon, BoardOverviewIcon, ClinicHouseIcon, ClientsOwnerDogIcon, FinancesCoinsIcon, GuideCompassIcon, InventoryLayersIcon, MedicalCatNurseIcon, PrescriptionDogRxIcon } from './MenuIcons.jsx'
 import { api } from '../lib/api.js'
 import { useApi } from '../lib/useApi.js'
@@ -25,9 +25,8 @@ const NAV = [
     { to: '/clinic/services', label: 'Services' },
     { to: '/clinic/vetassist', label: 'Import', owners: true },
     { to: '/clinic/campaigns', label: 'Campaigns', owners: true },
-    { to: '/clinic/sms-logs', label: 'SMS', owners: true },
+    { to: '/clinic/sms-logs', label: 'Outbox', owners: true },
     { to: '/clinic/backups', label: 'Backups', owners: true },
-    { to: '/content', label: 'Content' },
   ] },
   { label: 'Appointments', icon: AppointmentsClockIcon, children: [
     { to: '/appointments', label: 'Appointment List' },
@@ -155,6 +154,7 @@ function AccountMenu({ staff }) {
           </div>
           <Link role="menuitem" to="/settings" className="account-item"><Settings aria-hidden /> Settings</Link>
           <Link role="menuitem" to="/devices" className="account-item"><MonitorSmartphone aria-hidden /> Device Management</Link>
+          <Link role="menuitem" to="/content" className="account-item"><Images aria-hidden /> Content</Link>
           <button role="menuitem" type="button" className="account-item account-out" onClick={logOut}><LogOut aria-hidden /> Log Out</button>
         </div>
       )}

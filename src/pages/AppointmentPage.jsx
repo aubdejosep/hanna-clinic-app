@@ -490,12 +490,39 @@ function TimelinePanel({ a, onClose }) {
 //   2  Status Control             | Medical Record, Staff Notes, the latest Medical History
 //   3  Services & Payment         |   (one stack beside rows 2 and 3; View All opens the whole history)
 // The visit timeline and the full history open in panels. On narrow screens it's one column.
+function MissedBar({ a }) {
+  if (a.source === 'legacy' || ['pending', 'accepted', 'cancelled', 'no_show'].includes(a.status)) return null
+  const inCare = ['started', 'inpatient', 'dispense', 'completed'].includes(a.status)
+  const atEnd = ['dispense', 'completed'].includes(a.status)
+  const items = a.items || []
+  const missed = [
+    a.weightKg == null && 'Forgot to take weight',
+    inCare && (!a.staff || a.staff.length === 0) && 'Forgot to assign staff',
+    atEnd && items.length === 0 && 'Forgot to add services',
+    atEnd && (a.dispenseAt || a.status === 'dispense') && !items.some((it) => it.kind === 'product') && 'Forgot to dispense',
+    a.status === 'completed' && a.paymentStatus === 'unpaid' && 'Forgot to take payment',
+  ].filter(Boolean)
+  if (!missed.length) return null
+  return (
+    <div className="appt-missed" role="status">
+      <TriangleAlert aria-hidden />
+      <div className="appt-missed-body">
+        <strong>Missed on This Appointment</strong>
+        <div className="appt-missed-tags">
+          {missed.map((m) => <span key={m} className="appt-missed-tag">{m}</span>)}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function AppointmentBody({ a, changed, reload, toast, setPanel, banners }) {
   const med = useVisitMedical({ a, onVisitChanged: reload, toast })
   return (
     <div className="appt-grid">
       <div className="ag-head stack">
         <VisitBar a={a} onChange={changed} />
+        <MissedBar a={a} />
         <BalanceCallout ownerId={a.owner.id} ownerName={a.owner.name} compact />
         {banners.length > 0 && (
           <section className="card banners">
