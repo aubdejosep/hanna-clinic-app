@@ -17,7 +17,9 @@
     "medications-test": "node medications.mjs --limit 3",
     "medications": "node medications.mjs",
     "sync": "node sync.mjs",
-    "sync-all": "node sync.mjs --services --medications"
+    "sync-all": "node sync.mjs --services --medications",
+    "sync:push": "node sync-state.mjs push",
+    "sync:pull": "node sync-state.mjs pull"
   },
   "dependencies": {
     "playwright-core": "1.63.0",

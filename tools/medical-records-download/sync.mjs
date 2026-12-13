@@ -57,6 +57,7 @@ console.log(`
  After the first step, the others reuse that login.
 ------------------------------------------------------------------`)
 try {
+  if (!flags.has('--no-cloud')) await step('cloud-pull', 'Checking Cloudflare R2 for latest sync state', 'sync-state.mjs', ['pull'])
   await step('appointments', 'Step 1 of 5: reading the Appointments list', 'appointments.mjs', ['--refresh', ...login, ...url.appointments])
   const changed = existsSync('output-appointments/changed.json') ? JSON.parse(readFileSync('output-appointments/changed.json', 'utf8')) : []
   log(`${changed.length} pet${changed.length === 1 ? '' : 's'} with a new or changed appointment.`)
@@ -68,6 +69,7 @@ try {
   if (!flags.has('--no-upload')) await step('upload', 'Step 5 of 5: uploading new photos to the app', join('..', '..', 'scripts', 'upload-photos.mjs'), ['--dir', resolve('output-photos')])
   if (flags.has('--services')) await step('services', 'Extra: reading the Services list', 'services.mjs', login)
   if (flags.has('--medications')) await step('medications', 'Extra: reading the Medication List', 'medications.mjs', login)
+  if (!flags.has('--no-cloud')) await step('cloud-push', 'Saving updated sync state to Cloudflare R2', 'sync-state.mjs', ['push'])
 } catch (err) {
   console.error(`\n${err.message}\n`)
   process.exit(1)
