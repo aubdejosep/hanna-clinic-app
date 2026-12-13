@@ -13,6 +13,7 @@ import PostalMime from 'postal-mime'
 import { INBOX_ADDRESS, saveIncoming } from '../../../lib/inbox.js'
 import { saveMessengerEvent, validSignature } from '../../../lib/messenger.js'
 import { sendVisitReminders } from '../../../lib/visit-reminders.js'
+import { sendReviewRequests } from '../../../lib/review-requests.js'
 import { runBackup } from '../../../lib/backup.js'
 
 const plain = (status, body = '') => new Response(body, { status, headers: { 'Content-Type': 'text/plain' } })
@@ -21,6 +22,10 @@ export default {
   async scheduled(event, env, ctx) {
     if (event.cron === '0 18 * * *') { // 2 AM Manila: the nightly backup
       ctx.waitUntil(runBackup(env).then((r) => console.log('backup', JSON.stringify({ day: r.day, seconds: r.seconds, files: r.files, removed: r.removed }))).catch((err) => console.log('backup failed', String(err?.stack || err).slice(0, 500))))
+      return
+    }
+    if (event.cron === '0 * * * *') { // Hourly (9 AM - 8 PM Manila): Google Review SMS 2-3 hrs after check-out
+      ctx.waitUntil(sendReviewRequests(env).then((r) => console.log('review requests', JSON.stringify(r))).catch((err) => console.log('review requests failed', String(err?.stack || err).slice(0, 500))))
       return
     }
     ctx.waitUntil(sendVisitReminders(env).then((r) => console.log('visit reminders', JSON.stringify(r))).catch((err) => console.log('visit reminders failed', String(err?.stack || err).slice(0, 500))))

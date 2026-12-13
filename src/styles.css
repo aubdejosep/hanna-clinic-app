@@ -2470,3 +2470,11 @@ td .sms-ref { display: block; white-space: nowrap; font-variant-numeric: tabular
 .appt-missed-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .appt-missed-tag { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--apricot); font-size: var(--fs-label); font-weight: 600; color: var(--heading); }
 
+.review-box { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--border); }
+.review-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.review-switch { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 28px; min-width: 62px; padding: 3px 10px 3px 30px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface-alt); color: var(--text); font: 700 var(--fs-label)/1 var(--font-button); cursor: pointer; transition: background-color var(--ease), border-color var(--ease), color var(--ease); }
+.review-switch .review-knob { position: absolute; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--surface); box-shadow: var(--shadow-sm); transition: transform var(--ease); }
+.review-switch.is-on { background: var(--teal-deep); border-color: var(--teal-deep); color: #fff; padding: 3px 30px 3px 10px; }
+.review-switch.is-on .review-knob { transform: translateX(34px); }
+.review-switch:disabled { opacity: .55; cursor: not-allowed; }
+

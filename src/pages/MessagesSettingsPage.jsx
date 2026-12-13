@@ -2,7 +2,7 @@
 // message the clinic sends to clients, like the gym's. Texts go out from the SMS sender name once it's
 // approved (until then Text stays off). The website reads the booking, free consult and cancelled ones.
 import { useRef, useState } from 'react'
-import { CalendarCheck, CalendarClock, CalendarX, Gift, MessageSquareText, RotateCcw, Send, Syringe } from 'lucide-react'
+import { CalendarCheck, CalendarClock, CalendarX, Gift, MessageSquareText, RotateCcw, Send, Star, Syringe } from 'lucide-react'
 import { ErrorNote, Field, PageHead, PawLoader, useToast } from '../components/ui.jsx'
 import { SettingsTabs } from './SettingsPage.jsx'
 import { api, ApiError } from '../lib/api.js'
@@ -16,6 +16,7 @@ const ABOUT = {
   booking_cancelled: { icon: CalendarX, title: 'Booking Cancelled', when: 'When a client cancels from the link in their email.' },
   visit_reminder: { icon: CalendarClock, title: 'Visit Reminder', when: 'At 9 AM the day before, to every owner with a visit tomorrow (one message per owner). Off until you switch it on: switch it on once the clinic books in this app.' },
   due_reminder: { icon: Syringe, title: 'Vaccine or Follow-Up Due', when: 'Coming later, with the vaccine and follow-up reminders. You can write it now; nothing is sent yet.', later: true },
+  google_review: { icon: Star, title: 'Google Review Request', when: 'Automatically 2–3 hours after check-out (9 AM – 8 PM Manila, once per owner every 6 months) when Google Review SMS is set to Yes on the appointment. Automatically skips confined, unpaid, or deceased pets.' },
 }
 
 function Counter({ text }) {

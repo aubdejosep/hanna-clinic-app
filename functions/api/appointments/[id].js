@@ -11,7 +11,7 @@ import { syncVisitRecord, visitRecordId } from '../../../lib/visitRecord.js'
 export async function loadFull(env, id) {
   const appt = await loadAppointment(env, id)
   if (!appt) return null
-  const [pet, items, staff, notes, events, from, to, tag, later, payments] = await env.DB.batch([
+  const [pet, items, staff, notes, events, from, to, tag, later, payments, reviewSent] = await env.DB.batch([
     env.DB.prepare('SELECT * FROM pets WHERE id = ?').bind(appt.pet.id),
     env.DB.prepare('SELECT * FROM appointment_items WHERE appointment_id = ? AND deleted_at IS NULL ORDER BY id').bind(id),
     env.DB.prepare(`SELECT s.id, s.first_name, s.last_name, s.title, s.role FROM appointment_staff x JOIN staff s ON s.id = x.staff_id
@@ -24,11 +24,13 @@ export async function loadFull(env, id) {
     env.DB.prepare(`SELECT id, day, time, status FROM appointments WHERE pet_id = ? AND id <> ? AND day > ? AND deleted_at IS NULL
       AND status NOT IN ('cancelled', 'no_show') ORDER BY day, time LIMIT 1`).bind(appt.pet.id, id, appt.day),
     env.DB.prepare('SELECT * FROM payments WHERE appointment_id = ? ORDER BY id').bind(id),
+    env.DB.prepare("SELECT created_at FROM message_log WHERE template_key = 'google_review' AND owner_id = ? AND status = 'sent' ORDER BY created_at DESC LIMIT 1").bind(appt.owner.id),
   ])
   const link = (r) => r ? { id: r.id, no: apptNo(r), day: r.day, time: r.time, status: r.status } : null
   const history = events.results.map((e) => ({ at: e.at, from: e.from_status, to: e.to_status, via: e.via, actor: e.actor }))
   return {
     ...appt,
+    reviewSentAt: reviewSent.results[0]?.created_at || null,
     pet: { ...appt.pet, ...petOut(pet.results[0]), tag: tag.results[0]?.uid || null },
     items: items.results.map((i) => ({ id: i.id, serviceId: i.service_id, variationId: i.variation_id, productId: i.product_id, name: i.name, detail: i.detail, kind: i.kind, qty: i.qty, price: i.price_cents == null ? null : i.price_cents / 100 })),
     due: items.results.reduce((n, i) => n + (i.price_cents || 0) * (i.qty || 1), 0) / 100,
@@ -67,6 +69,7 @@ export async function onRequestPatch({ request, env, params, data }) {
   const stmts = []
   const fields = []
   if ('emergency' in body) { stmts.push(env.DB.prepare('UPDATE appointments SET emergency = ?, updated_at = ? WHERE id = ?').bind(body.emergency ? 1 : 0, now, id)); fields.push('emergency') }
+  if ('reviewRequest' in body) { stmts.push(env.DB.prepare('UPDATE appointments SET review_request = ?, updated_at = ? WHERE id = ?').bind(body.reviewRequest ? 1 : 0, now, id)); fields.push('review_request') }
   if ('reason' in body) { stmts.push(env.DB.prepare('UPDATE appointments SET reason = ?, updated_at = ? WHERE id = ?').bind(cleanMultiline(body.reason, 500) || null, now, id)); fields.push('reason') }
   if (Array.isArray(body.staffIds)) {
     const ids = [...new Set(body.staffIds.map(Number).filter(Boolean))].slice(0, 6)

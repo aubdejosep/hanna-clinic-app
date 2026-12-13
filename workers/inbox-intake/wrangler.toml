@@ -7,10 +7,10 @@ workers_dev = false   # no workers.dev address
 # Meta's webhook (Facebook Page messages): only /meta answers, and only with Meta's signature.
 routes = [{ pattern = "hooks.hannapetwellnesscenter.com", custom_domain = true }]
 
-# Day-before visit reminders at 9 AM Manila (01:00 UTC), when switched on in the app; nightly backups at 2 AM Manila
-# (18:00 UTC, lib/backup.js).
+# Day-before visit reminders at 9 AM Manila (01:00 UTC), nightly backups at 2 AM Manila (18:00 UTC),
+# and hourly Google Review SMS checks (9 AM - 8 PM Manila, 2-3 hours after check-out).
 [triggers]
-crons = ["0 1 * * *", "0 18 * * *"]
+crons = ["0 1 * * *", "0 18 * * *", "0 * * * *"]
 
 # The nightly backup reads the whole database: give it more CPU time than a normal request (Workers Paid plan).
 [limits]

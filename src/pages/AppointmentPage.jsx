@@ -181,6 +181,51 @@ function FollowUp({ a, onChange, setPanel }) {
   )
 }
 
+function ReviewToggle({ a, onChange }) {
+  const [busy, setBusy] = useState(false)
+  if (a.source === 'legacy' || ['cancelled', 'no_show'].includes(a.status)) return null
+  const on = a.reviewRequest !== false
+  async function toggle() {
+    setBusy(true)
+    try {
+      const res = await api(`appointments/${a.id}`, { method: 'PATCH', body: { reviewRequest: !on } })
+      onChange(res.appointment, !on ? 'Google Review SMS switched On' : 'Google Review SMS switched Off')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const sentRecently = a.reviewSentAt && (Date.now() - Date.parse(a.reviewSentAt)) < 180 * 864e5
+  const hint = a.pet.deceasedOn
+    ? 'Auto-skipped (pet passed away).'
+    : a.status === 'inpatient'
+      ? 'Auto-skipped while confined.'
+      : sentRecently
+        ? `Already sent to this owner on ${prettyDay(a.reviewSentAt.slice(0, 10))} (6-month cooldown).`
+        : !on
+          ? 'Off — no review SMS will be sent for this visit.'
+          : 'Sends automatically 2–3 hrs after check-out (9 AM – 8 PM). Switch Off for sensitive visits.'
+  return (
+    <div className="review-box">
+      <div className="review-row">
+        <span className="label" style={{ margin: 0 }}>Google Review SMS</span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-label="Send Google Review SMS"
+          className={`review-switch ${on ? 'is-on' : ''}`}
+          disabled={busy || !!a.pet.deceasedOn}
+          onClick={toggle}
+        >
+          <span className="review-knob" />
+          <span className="review-state">{on ? 'Yes' : 'No'}</span>
+        </button>
+      </div>
+      <span className="field-hint" style={{ margin: 0 }}>{hint}</span>
+    </div>
+  )
+}
+
 function Actions({ a, onChange, setPanel }) {
   const [busy, setBusy] = useState(false)
   const canSchedule = ['pending', 'accepted', 'no_show'].includes(a.status)
@@ -206,6 +251,7 @@ function Actions({ a, onChange, setPanel }) {
           <button type="button" className="btn btn-sm btn-quiet" onClick={() => setPanel('cancel')} disabled={!canCancel}><CircleX aria-hidden /> Cancel</button>
         </div>
         {!['cancelled', 'no_show', 'pending', 'accepted'].includes(a.status) && <FollowUp a={a} onChange={onChange} setPanel={setPanel} />}
+        <ReviewToggle a={a} onChange={onChange} />
       </div>
     </section>
   )
