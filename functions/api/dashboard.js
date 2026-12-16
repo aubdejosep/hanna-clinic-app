@@ -8,6 +8,7 @@
 
 import { json, canManage, manilaToday } from '../../lib/http.js'
 import { cached } from '../../lib/cache.js'
+import { computeAttribution } from '../../lib/campaigns.js'
 
 export function addDays(day, n) {
   const d = new Date(`${day}T00:00:00Z`)
@@ -45,34 +46,119 @@ export async function onRequestGet({ request, env, data }) {
   return json(canManage(data.staff) ? { ...counts, money: await money(env, r) } : counts)
 }
 
+async function smsCampaignsRevenue(env, r) {
+  try {
+    const [campQ, attr] = await Promise.all([
+      env.DB.prepare(`SELECT id, name, channel, sms_sent, launched_at FROM campaigns
+        WHERE deleted_at IS NULL AND (channel IN ('sms', 'both') OR sms_sent > 0)
+        ORDER BY id DESC LIMIT 100`).all(),
+      computeAttribution(env, { includeDetails: true }),
+    ])
+    const camps = campQ.results || []
+    let cur = 0
+    let prev = 0
+    let curPaid = 0
+    let allTimeRevenue = 0
+    let allTimeBooked = 0
+    let allTimeReturned = 0
+    let allTimePaid = 0
+    const list = []
+    for (const c of camps) {
+      const a = attr.byCampaign?.[c.id] || { sent: c.sms_sent || 0, booked: 0, returned: 0, paid: 0, revenueCents: 0 }
+      const det = attr.detailsByCampaign?.[c.id] || { receipts: [] }
+      let campCur = 0
+      let campPrev = 0
+      let campCurPaid = 0
+      for (const rec of det.receipts || []) {
+        const d = rec.day || ''
+        if (d >= r.from && d <= r.to) { campCur += rec.amount || 0; campCurPaid++ }
+        else if (d >= r.prevFrom && d <= r.prevTo) { campPrev += rec.amount || 0 }
+      }
+      const campAll = Math.round(a.revenueCents || 0) / 100
+      cur += campCur
+      prev += campPrev
+      curPaid += campCurPaid
+      allTimeRevenue += campAll
+      allTimeBooked += a.booked || 0
+      allTimeReturned += a.returned || 0
+      allTimePaid += a.paid || 0
+      list.push({
+        id: c.id,
+        name: c.name,
+        launchedAt: c.launched_at,
+        sent: a.sent || c.sms_sent || 0,
+        booked: a.booked || 0,
+        returned: a.returned || 0,
+        paid: a.paid || 0,
+        periodRevenue: Math.round(campCur * 100) / 100,
+        allTimeRevenue: campAll,
+      })
+    }
+    return {
+      count: camps.length,
+      revenue: { cur: Math.round(cur * 100) / 100, prev: Math.round(prev * 100) / 100 },
+      paid: curPaid,
+      allTimeRevenue: Math.round(allTimeRevenue * 100) / 100,
+      allTimeBooked,
+      allTimeReturned,
+      allTimePaid,
+      list,
+    }
+  } catch {
+    return { count: 0, revenue: { cur: 0, prev: 0 }, paid: 0, allTimeRevenue: 0, allTimeBooked: 0, allTimeReturned: 0, allTimePaid: 0, list: [] }
+  }
+}
+
 // Payments taken in the app (visits, quick sales, balances; not voided) plus the old system's payments
 // (Finances ▸ Transactions ▸ Payments, by payment date; an imported invoice without payment rows counts
-// on its invoice date). Owners and admins only.
+// on its invoice date). Also includes Online Bookings revenue and SMS Campaigns attributed income.
+// Owners and admins only.
 async function money(env, r) {
-  const [byPeriod, byMethod, perDay] = await env.DB.batch([
-    env.DB.prepare(`SELECT CASE WHEN day BETWEEN ?1 AND ?2 THEN 'cur' ELSE 'prev' END AS p, SUM(c) AS cents, COUNT(*) AS n FROM (
-        SELECT day, amount_cents AS c FROM payments WHERE voided_at IS NULL AND day BETWEEN ?3 AND ?2
-        UNION ALL SELECT day, c FROM (SELECT day, method, amount_cents AS c FROM old_payments
-          UNION ALL SELECT i.day, i.method, i.paid_cents FROM old_invoices i WHERE i.paid_cents > 0 AND NOT EXISTS (SELECT 1 FROM old_payments op WHERE op.old_invoice_id = i.id)) WHERE day BETWEEN ?3 AND ?2) GROUP BY p`).bind(r.from, r.to, r.prevFrom),
-    env.DB.prepare(`SELECT method, SUM(c) AS cents, COUNT(*) AS n FROM (
-        SELECT method, amount_cents AS c FROM payments WHERE voided_at IS NULL AND day BETWEEN ?1 AND ?2
-        UNION ALL SELECT CASE lower(replace(method, ' ', '')) WHEN 'banktransfer' THEN 'bank' ELSE lower(replace(method, ' ', '')) END, c
-          FROM (SELECT day, method, amount_cents AS c FROM old_payments
-          UNION ALL SELECT i.day, i.method, i.paid_cents FROM old_invoices i WHERE i.paid_cents > 0 AND NOT EXISTS (SELECT 1 FROM old_payments op WHERE op.old_invoice_id = i.id)) WHERE day BETWEEN ?1 AND ?2) GROUP BY method ORDER BY cents DESC`).bind(r.from, r.to),
-    // Per day: payments in the app, plus paid invoices imported from the old system
-    env.DB.prepare(`SELECT day, SUM(c) AS cents FROM (
-        SELECT day, amount_cents AS c FROM payments WHERE voided_at IS NULL AND day BETWEEN ?1 AND ?2
-        UNION ALL SELECT day, c FROM (SELECT day, method, amount_cents AS c FROM old_payments
-          UNION ALL SELECT i.day, i.method, i.paid_cents FROM old_invoices i WHERE i.paid_cents > 0 AND NOT EXISTS (SELECT 1 FROM old_payments op WHERE op.old_invoice_id = i.id)) WHERE day BETWEEN ?1 AND ?2) GROUP BY day`).bind(r.prevFrom, r.to),
+  const [[byPeriod, byMethod, perDay, onlinePay, onlineBookings], campaigns] = await Promise.all([
+    env.DB.batch([
+      env.DB.prepare(`SELECT CASE WHEN day BETWEEN ?1 AND ?2 THEN 'cur' ELSE 'prev' END AS p, SUM(c) AS cents, COUNT(*) AS n FROM (
+          SELECT day, amount_cents AS c FROM payments WHERE voided_at IS NULL AND day BETWEEN ?3 AND ?2
+          UNION ALL SELECT day, c FROM (SELECT day, method, amount_cents AS c FROM old_payments
+            UNION ALL SELECT i.day, i.method, i.paid_cents FROM old_invoices i WHERE i.paid_cents > 0 AND NOT EXISTS (SELECT 1 FROM old_payments op WHERE op.old_invoice_id = i.id)) WHERE day BETWEEN ?3 AND ?2) GROUP BY p`).bind(r.from, r.to, r.prevFrom),
+      env.DB.prepare(`SELECT method, SUM(c) AS cents, COUNT(*) AS n FROM (
+          SELECT method, amount_cents AS c FROM payments WHERE voided_at IS NULL AND day BETWEEN ?1 AND ?2
+          UNION ALL SELECT CASE lower(replace(method, ' ', '')) WHEN 'banktransfer' THEN 'bank' ELSE lower(replace(method, ' ', '')) END, c
+            FROM (SELECT day, method, amount_cents AS c FROM old_payments
+            UNION ALL SELECT i.day, i.method, i.paid_cents FROM old_invoices i WHERE i.paid_cents > 0 AND NOT EXISTS (SELECT 1 FROM old_payments op WHERE op.old_invoice_id = i.id)) WHERE day BETWEEN ?1 AND ?2) GROUP BY method ORDER BY cents DESC`).bind(r.from, r.to),
+      // Per day: payments in the app, plus paid invoices imported from the old system
+      env.DB.prepare(`SELECT day, SUM(c) AS cents FROM (
+          SELECT day, amount_cents AS c FROM payments WHERE voided_at IS NULL AND day BETWEEN ?1 AND ?2
+          UNION ALL SELECT day, c FROM (SELECT day, method, amount_cents AS c FROM old_payments
+            UNION ALL SELECT i.day, i.method, i.paid_cents FROM old_invoices i WHERE i.paid_cents > 0 AND NOT EXISTS (SELECT 1 FROM old_payments op WHERE op.old_invoice_id = i.id)) WHERE day BETWEEN ?1 AND ?2) GROUP BY day`).bind(r.prevFrom, r.to),
+      // Online bookings (Appointment Source = Online / 'website'): paid revenue in period vs period before
+      env.DB.prepare(`SELECT CASE WHEN p.day BETWEEN ?1 AND ?2 THEN 'cur' ELSE 'prev' END AS p,
+            SUM(p.amount_cents) AS cents, COUNT(*) AS payments, COUNT(DISTINCT p.appointment_id) AS visits
+          FROM payments p JOIN appointments a ON a.id = p.appointment_id
+          WHERE p.voided_at IS NULL AND a.deleted_at IS NULL AND a.source = 'website' AND p.day BETWEEN ?3 AND ?2
+          GROUP BY p`).bind(r.from, r.to, r.prevFrom),
+      env.DB.prepare(`SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed
+          FROM appointments WHERE deleted_at IS NULL AND source = 'website' AND status NOT IN ('cancelled', 'no_show') AND day BETWEEN ?1 AND ?2`).bind(r.from, r.to),
+    ]),
+    smsCampaignsRevenue(env, r),
   ])
   const byDay = Object.fromEntries(perDay.results.map((x) => [x.day, x.cents / 100]))
   const days = (from, to) => { const out = []; for (let d = from; d <= to; d = addDays(d, 1)) out.push({ day: d, n: byDay[d] || 0 }); return out }
   const at = (p) => byPeriod.results.find((x) => x.p === p) || { cents: 0, n: 0 }
+  const onAt = (p) => onlinePay.results.find((x) => x.p === p) || { cents: 0, payments: 0, visits: 0 }
+  const ob = onlineBookings.results[0] || { total: 0, completed: 0 }
   return {
     taken: { cur: at('cur').cents / 100, prev: at('prev').cents / 100 },
     payments: at('cur').n,
     methods: byMethod.results.map((x) => ({ method: x.method, amount: x.cents / 100, n: x.n })),
     perDay: { current: days(r.from, r.to), previous: days(r.prevFrom, r.prevTo) },
+    online: {
+      revenue: { cur: onAt('cur').cents / 100, prev: onAt('prev').cents / 100 },
+      payments: onAt('cur').payments,
+      visits: onAt('cur').visits,
+      bookings: ob.total || 0,
+      completed: ob.completed || 0,
+    },
+    campaigns,
   }
 }
 

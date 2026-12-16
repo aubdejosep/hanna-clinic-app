@@ -210,6 +210,99 @@ function LedgerOverview() {
   )
 }
 
+function MarketingRevenue({ online, campaigns }) {
+  if (!online && !campaigns) return null
+  const vs = (cur, prev) => {
+    const p = percentChange(cur, prev)
+    return p === null ? `${peso(prev)} the period before` : <><span className={p >= 0 ? 'trend-up' : 'trend-down'}>{p >= 0 ? '+' : ''}{p}%</span> vs {peso(prev)} the period before</>
+  }
+  const list = campaigns?.list || []
+  return (
+    <section className="card">
+      <div className="card-head">
+        <div>
+          <h2>Online Bookings &amp; SMS Campaigns</h2>
+          <p>Revenue paid on appointments booked online (Source = Online) and income attributed to SMS campaigns. Owners and admins only.</p>
+        </div>
+      </div>
+      <div className="card-pad grid grid-2" style={{ gap: 16 }}>
+        <div className="card card-pad" style={{ boxShadow: 'none' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <span className="label">Online Bookings</span>
+            <Link className="text-btn" to="/appointments?source=website">View Online</Link>
+          </div>
+          <div className="stat-value" style={{ marginTop: 4 }}>{peso(online?.revenue?.cur)}</div>
+          <span className="stat-note">{vs(online?.revenue?.cur || 0, online?.revenue?.prev || 0)}</span>
+          <span className="cell-sub" style={{ marginTop: 6 }}>
+            {(online?.visits || 0).toLocaleString()} paid visit{online?.visits === 1 ? '' : 's'} · {(online?.completed || 0).toLocaleString()} completed of {(online?.bookings || 0).toLocaleString()} online booking{online?.bookings === 1 ? '' : 's'} in this period
+          </span>
+        </div>
+        <div className="card card-pad" style={{ boxShadow: 'none' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <span className="label">SMS Campaigns</span>
+            <Link className="text-btn" to="/clinic/campaigns">Open Campaigns</Link>
+          </div>
+          <div className="stat-value" style={{ marginTop: 4 }}>{peso(campaigns?.revenue?.cur)}</div>
+          <span className="stat-note">{vs(campaigns?.revenue?.cur || 0, campaigns?.revenue?.prev || 0)}</span>
+          <span className="cell-sub" style={{ marginTop: 6 }}>
+            {(campaigns?.paid || 0).toLocaleString()} attributed payment{campaigns?.paid === 1 ? '' : 's'} in this period · All-time: <strong>{peso(campaigns?.allTimeRevenue)}</strong> across {(campaigns?.count || 0).toLocaleString()} SMS campaign{campaigns?.count === 1 ? '' : 's'}
+          </span>
+        </div>
+      </div>
+      {list.length > 0 && (
+        <div className="card-pad" style={{ borderTop: '1px solid var(--border)' }}>
+          <div className="ledger-toggles">
+            <span className="label" style={{ marginRight: 'auto' }}>Income by SMS Campaign</span>
+            <span className="cell-sub">{list.length} campaign{list.length === 1 ? '' : 's'}</span>
+          </div>
+          <div className="ledger-daily-wrap">
+            <table className="table table-compact">
+              <thead>
+                <tr>
+                  <th>Campaign</th>
+                  <th className="num">Sent</th>
+                  <th className="num">Booked</th>
+                  <th className="num">Returned</th>
+                  <th className="num">Paid</th>
+                  <th className="num">This Period</th>
+                  <th className="num">All-Time Income</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((c) => (
+                  <tr key={c.id}>
+                    <td>
+                      <Link to="/clinic/campaigns">{c.name}</Link>
+                      {c.launchedAt && <span className="cell-sub">{prettyDay(c.launchedAt.slice(0, 10))}</span>}
+                    </td>
+                    <td className="num">{c.sent.toLocaleString()}</td>
+                    <td className="num">{c.booked.toLocaleString()}</td>
+                    <td className="num">{c.returned.toLocaleString()}</td>
+                    <td className="num">{c.paid.toLocaleString()}</td>
+                    <td className="num">{c.periodRevenue ? peso(c.periodRevenue) : '—'}</td>
+                    <td className="num">{c.allTimeRevenue ? peso(c.allTimeRevenue) : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td>Total</td>
+                  <td className="num">{list.reduce((s, c) => s + c.sent, 0).toLocaleString()}</td>
+                  <td className="num">{(campaigns?.allTimeBooked || 0).toLocaleString()}</td>
+                  <td className="num">{(campaigns?.allTimeReturned || 0).toLocaleString()}</td>
+                  <td className="num">{(campaigns?.allTimePaid || 0).toLocaleString()}</td>
+                  <td className="num">{peso(campaigns?.revenue?.cur)}</td>
+                  <td className="num">{peso(campaigns?.allTimeRevenue)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
 function Overview({ range, setRange }) {
   const { data: d, error } = useApi(`dashboard?range=${range}`)
   const review = useApi('stats').data
@@ -236,6 +329,7 @@ function Overview({ range, setRange }) {
         ) : Array.from({ length: 5 }, (_, i) => <div key={i} className="card stat"><span className="skeleton" style={{ width: '60%' }} /></div>)}
       </div>
       {d?.money && <Money m={d.money} />}
+      {d?.money && <MarketingRevenue online={d.money.online} campaigns={d.money.campaigns} />}
       {d?.money && <LedgerOverview />}
       <div className="overview-row">
         <section className="card overview-main">
