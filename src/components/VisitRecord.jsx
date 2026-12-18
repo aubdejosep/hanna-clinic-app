@@ -15,11 +15,13 @@ const ICON = { note: NotebookPen, diagnosis: Stethoscope, vaccination: Syringe, 
 
 // The visit's record in a window: a tab per kind with its count, that kind's entries,
 // an Add button, and Edit on every entry across all 5 tabs.
-function RecordWindow({ a, record, canWrite, open, tab, setTab, onWrite, onClose }) {
+function RecordWindow({ a, record, allVaccinations = [], canWrite, open, tab, setTab, onWrite, onClose }) {
   const entries = record?.entries || []
   const counts = {}
   for (const e of entries) counts[e.type] = (counts[e.type] || 0) + 1
   const list = entries.filter((e) => e.type === tab).sort((x, y) => (x.auto ? 1 : 0) - (y.auto ? 1 : 0))
+  const currentIds = new Set(entries.map((e) => e.id))
+  const prevVaccinations = tab === 'vaccination' ? allVaccinations.filter((v) => !currentIds.has(v.id)) : []
   return (
     <Panel wide title="Medical Record" intro={`${a.pet.name} · ${prettyDay(a.day)} · #${a.no}`} onClose={onClose}>
       <div className="rec-tabs" role="tablist" aria-label="Kind of entry">
@@ -45,6 +47,24 @@ function RecordWindow({ a, record, canWrite, open, tab, setTab, onWrite, onClose
           ))}
         </ul>
       ) : <p className="muted" style={{ margin: 0 }}>No {TABS.find(([k]) => k === tab)[1].toLowerCase()} for this visit yet.</p>}
+      {tab === 'vaccination' && (
+        <div className="vax-history">
+          <div className="vax-history-head">
+            <span className="label" style={{ margin: 0 }}>Previous Vaccinations ({prevVaccinations.length})</span>
+            <span className="cell-sub">{a.pet.name}’s past visits</span>
+          </div>
+          {prevVaccinations.length ? (
+            <ul className="entries rec-entries">
+              {prevVaccinations.map((v) => (
+                <li key={v.id} className="vax-history-item">
+                  <span className="badge badge-soft">{prettyDay(v.day)}</span>
+                  <Entry e={v} as="div" />
+                </li>
+              ))}
+            </ul>
+          ) : <p className="muted" style={{ margin: 0 }}>No previous vaccinations on file for {a.pet.name}.</p>}
+        </div>
+      )}
     </Panel>
   )
 }
@@ -81,6 +101,7 @@ export function useVisitMedical({ a, onVisitChanged, toast }) {
   const [writing, setWriting] = useState(null) // {kind, entry, back}
   const [windowTab, setWindowTab] = useState(null) // the record window is open on this tab
   const record = (data?.records || []).find((r) => r.appointmentId === a.id && r.source === 'staff')
+  const allVaccinations = data?.vaccinations || []
   const canWrite = WRITERS.includes(staff?.role)
   const open = !['cancelled', 'no_show', 'accepted', 'pending'].includes(a.status)
   const firstTab = () => (TABS.find(([k]) => (record?.entries || []).some((e) => e.type === k)) || TABS[1])[0]
@@ -94,9 +115,10 @@ export function useVisitMedical({ a, onVisitChanged, toast }) {
     history: <RecentHistory pet={a.pet} data={data} error={error} currentDay={a.day} currentAppointmentId={a.id} onChanged={refreshAll} />,
     overlays: (
       <>
-        {windowTab && <RecordWindow a={a} record={record} canWrite={canWrite} open={open} tab={windowTab} setTab={setWindowTab} onWrite={(k, e) => write(k, e, true)} onClose={() => setWindowTab(null)} />}
-        {writing && <WritePanel petName={a.pet.name} day={a.day} appointmentId={a.id} kind={writing.kind} entry={writing.entry} onClose={finish}
-          onDone={(msg) => { finish(); refreshAll(); toast(msg) }} />}
+        {windowTab && <RecordWindow a={a} record={record} allVaccinations={allVaccinations} canWrite={canWrite} open={open} tab={windowTab} setTab={setWindowTab} onWrite={(k, e) => write(k, e, true)} onClose={() => setWindowTab(null)} />}
+        {writing && <WritePanel petName={a.pet.name} day={a.day} appointmentId={a.id} kind={writing.kind} entry={writing.entry}
+          previousVaccinations={writing.kind === 'vaccination' ? allVaccinations.filter((v) => v.id !== writing.entry?.id) : undefined}
+          onClose={finish} onDone={(msg) => { finish(); refreshAll(); toast(msg) }} />}
       </>
     ),
   }

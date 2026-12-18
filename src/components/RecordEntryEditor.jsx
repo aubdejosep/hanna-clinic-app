@@ -6,6 +6,7 @@ import { ClipboardList, ImagePlus, NotebookPen, Pill, Plus, Stethoscope, Syringe
 import { ErrorNote, Field, Panel, PawLoader } from './ui.jsx'
 import { api } from '../lib/api.js'
 import { useApi } from '../lib/useApi.js'
+import { prettyDay } from '../lib/format.js'
 
 export const WRITERS = ['vet', 'owner', 'admin']
 export const KINDS = {
@@ -84,7 +85,7 @@ function initialMeds(kind, entry) {
   }))
 }
 
-export default function WritePanel({ petName, day, appointmentId, recordId, kind, entry, onClose, onDone }) {
+export default function WritePanel({ petName, day, appointmentId, recordId, kind, entry, previousVaccinations, onClose, onDone }) {
   const editing = !!entry
   const K = KINDS[kind] || KINDS.note
   const picker = useApi(kind === 'prescription' || kind === 'vaccination' ? 'services/picker' : null)
@@ -224,6 +225,28 @@ export default function WritePanel({ petName, day, appointmentId, recordId, kind
       <section className="form-section">
         {kind === 'vaccination' ? (
           <div className="stack" style={{ gap: 10 }}>
+            {Array.isArray(previousVaccinations) && (
+              <details className="vax-prev-box" open={previousVaccinations.length > 0}>
+                <summary><strong>Previous Vaccinations ({previousVaccinations.length})</strong></summary>
+                {previousVaccinations.length ? (
+                  <ul className="vax-prev-list">
+                    {previousVaccinations.map((pv) => {
+                      const names = (pv.items || []).map((i) => i.detail || i.name).filter(Boolean).join(', ')
+                      return (
+                        <li key={pv.id}>
+                          <div className="vax-prev-top">
+                            <strong>{names || pv.title || 'Vaccination'}</strong>
+                            <span className="badge badge-soft">{prettyDay(pv.day)}</span>
+                          </div>
+                          {pv.description && <span className="cell-sub">{pv.description}</span>}
+                          {pv.by && <span className="cell-sub">By {pv.by}</span>}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                ) : <p className="field-hint" style={{ margin: '8px 0 0' }}>No previous vaccinations on file for {petName}.</p>}
+              </details>
+            )}
             <span className="field-label">Vaccines</span>
             {!picker.data ? <PawLoader small label="Loading vaccines…" /> : (
               <div className="chips" role="group" aria-label="Select vaccines">
