@@ -2494,3 +2494,42 @@ td .sms-ref { display: block; white-space: nowrap; font-variant-numeric: tabular
 .vax-prev-list li { display: grid; gap: 2px; padding: 8px 10px; border-radius: var(--radius-field); background: var(--surface); border: 1px solid var(--border); font-size: var(--fs-small); }
 .vax-prev-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 
+/* Appointment page mobile polish */
+@media (max-width: 720px) {
+  .appt-grid { gap: 12px; padding-bottom: 112px; }
+  .appt-grid .card-head { padding: 14px 16px; gap: 8px 12px; align-items: center; }
+  .appt-grid .card-pad { padding: 14px 16px; }
+  .appt-grid .ag-bill .card-head { flex-wrap: nowrap; }
+  .appt-grid .ag-bill .card-head .btn { flex: 0 0 auto; white-space: nowrap; min-height: 36px; padding: 6px 12px; font-size: var(--fs-label); }
+  .appt-grid .ag-status .head-actions { gap: 6px; }
+
+  /* Stepper: show every label cleanly underneath its circle (no floating overlap) */
+  .appt-steps { grid-template-columns: repeat(3, 1fr) !important; row-gap: 14px; }
+  .appt-steps li { gap: 5px; }
+  .appt-steps .kiosk-dot { width: 34px; height: 34px; }
+  .appt-steps .kiosk-dot svg { width: 16px; height: 16px; }
+  .appt-steps li + li::before { top: 17px; }
+  .appt-steps li:nth-child(4)::before { display: none; }
+  .appt-steps .kiosk-step-label,
+  .appt-steps li.current .kiosk-step-label { display: block !important; position: static !important; white-space: normal !important; font-size: 11px; line-height: 1.2; }
+  .appt-steps li .kiosk-step-label small { display: none; }
+  .appt-grid .status-actions { gap: 8px; }
+
+  /* Services & Payment: keep compact horizontal rows instead of stacked blocks */
+  .ag-bill .table { display: table; width: 100%; border-collapse: collapse; }
+  .ag-bill .table tbody { display: table-row-group; }
+  .ag-bill .table tfoot { display: table-footer-group; }
+  .ag-bill .table tr { display: table-row; padding: 0; }
+  .ag-bill .table td { display: table-cell; width: auto; padding: 10px 6px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .ag-bill .table td:first-child { padding-left: 16px; }
+  .ag-bill .table td:last-child { padding-right: 16px; }
+  .ag-bill .table td[data-label]::before { content: none; }
+  .ag-bill .table td.num { white-space: nowrap; text-align: right; font-weight: 600; color: var(--heading); }
+  .ag-bill .table td.row-action { width: 36px; padding-left: 4px; text-align: right; }
+  .ag-bill .table tfoot td { border-top: 1px solid var(--border); border-bottom: 0; padding-top: 12px; padding-bottom: 12px; }
+
+  /* Payment footer bar */
+  .appt-grid .pay-line { padding: 12px 16px; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; }
+  .appt-grid .pay-line .btn { grid-column: auto; justify-self: end; min-height: 34px; padding: 5px 12px; font-size: var(--fs-label); }
+}
+
