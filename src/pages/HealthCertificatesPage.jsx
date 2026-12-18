@@ -204,9 +204,9 @@ function CertificateWizard({ initial, vetDefaults, onClose, onSaved }) {
   const set = (patch) => setF((x) => ({ ...x, ...patch }))
 
   useEffect(() => {
-    if (dq.length < 2) { setOwnerResults([]); return undefined }
+    if (dq.length < 1) { setOwnerResults([]); return undefined }
     let live = true
-    api(`clients?q=${encodeURIComponent(dq)}&size=8`).then((d) => { if (live) setOwnerResults(d.owners || []) }).catch(() => {})
+    api(`owners?q=${encodeURIComponent(dq)}&size=10`).then((d) => { if (live) setOwnerResults(d.owners || []) }).catch(() => {})
     return () => { live = false }
   }, [dq])
 
@@ -221,8 +221,9 @@ function CertificateWizard({ initial, vetDefaults, onClose, onSaved }) {
       ownerAddress: o.address || '',
     })
     try {
-      const d = await api(`clients/${o.id}`)
+      const d = await api(`owners/${o.id}`)
       const full = d.owner || {}
+      const pets = (full.pets || []).filter((p) => !p.deceasedOn)
       set({
         ownerId: o.id,
         ownerName: full.name || o.name || '',
@@ -230,12 +231,12 @@ function CertificateWizard({ initial, vetDefaults, onClose, onSaved }) {
         ownerEmail: full.email || o.email || '',
         ownerAddress: full.address || o.address || '',
       })
-      setOwnerPets((d.pets || []).filter((p) => !p.deceasedOn))
+      setOwnerPets(pets)
+      if (pets.length === 1) pickPetObj(pets[0])
     } catch { /* keep basic info */ }
   }
 
-  async function pickPet(petId) {
-    const p = ownerPets.find((x) => String(x.id) === String(petId))
+  async function pickPetObj(p) {
     if (!p) { set({ petId: null }); return }
     set({
       petId: p.id,
@@ -256,6 +257,10 @@ function CertificateWizard({ initial, vetDefaults, onClose, onSaved }) {
       }))
       if (vaxes.length) set({ vaccinations: vaxes })
     } catch { /* optional */ }
+  }
+
+  function pickPet(petId) {
+    pickPetObj(ownerPets.find((x) => String(x.id) === String(petId)) || null)
   }
 
   function pickVet(staffId) {
