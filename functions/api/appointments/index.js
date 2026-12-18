@@ -103,7 +103,14 @@ export async function onRequestPost({ request, env, data }) {
   const errors = {}
   let day = now.day
   let time = now.time
-  if (!walkIn) {
+  if (walkIn) {
+    if (body.day !== undefined && body.day !== null && body.day !== '') {
+      day = isoDay(body.day)
+      if (!day) errors.day = 'Choose a valid date.'
+    } else if (!body.admit) {
+      errors.day = 'Choose the date.'
+    }
+  } else {
     day = isoDay(body.day)
     time = String(body.time || '')
     if (!day) errors.day = 'Choose the day.'
@@ -119,7 +126,7 @@ export async function onRequestPost({ request, env, data }) {
   if (walkIn) {
     const open = await env.DB.prepare(`SELECT id FROM appointments WHERE pet_id = ? AND day = ? AND status IN ('arrived', 'started', 'inpatient', 'dispense') AND deleted_at IS NULL`)
       .bind(pet.id, day).first()
-    if (open) return fail(409, `${pet.name} is already checked in today.`, { appointmentId: open.id })
+    if (open) return fail(409, day === now.day ? `${pet.name} is already checked in today.` : `${pet.name} already has an open visit on ${day}.`, { appointmentId: open.id })
   }
 
   const items = await itemRows(env, body.items, { actor: me.name })

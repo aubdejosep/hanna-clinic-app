@@ -198,15 +198,17 @@ export function BookPanel({ pet: givenPet, defaultDay, followUpOf, onClose, onDo
 // --- Walk-In Check In: the pet is here now, with no booking ---
 export function WalkInPanel({ pet: givenPet, admit, onClose, onDone }) {
   const [pet, setPet] = useState(givenPet || null)
+  const [day, setDay] = useState(admit ? manilaToday() : '')
   const [items, setItems] = useState([])
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  const errors = fieldErrors(error)
   async function save() {
     setBusy(true)
     setError(null)
     try {
-      const res = await api('appointments', { method: 'POST', body: { petId: pet.id, walkIn: true, admit: !!admit, items: toSend(items), reason } })
+      const res = await api('appointments', { method: 'POST', body: { petId: pet.id, walkIn: true, admit: !!admit, day, items: toSend(items), reason } })
       onDone(res.appointment)
       announceCheckIn(res.appointment)
     } catch (err) {
@@ -215,17 +217,18 @@ export function WalkInPanel({ pet: givenPet, admit, onClose, onDone }) {
     }
   }
   return (
-    <Panel dirty={(!givenPet && !!pet) || items.length > 0 || !!reason.trim()} discardTitle={admit ? 'Discard this admission?' : 'Discard this walk-in?'} title={admit ? 'Admit Inpatient' : 'Walk-In Check In'} intro={admit ? 'Checks the pet in and admits them now, for confinement or recovery. Tap the tag when they go home.' : "Creates the visit now, already Arrived. Tap the pet's tag on the way out to close it."}
+    <Panel dirty={(!givenPet && !!pet) || (!admit && !!day) || items.length > 0 || !!reason.trim()} discardTitle={admit ? 'Discard this admission?' : 'Discard this walk-in?'} title={admit ? 'Admit Inpatient' : 'Walk-In Check In'} intro={admit ? 'Checks the pet in and admits them now, for confinement or recovery. Tap the tag when they go home.' : "Pick the visit date and create the walk-in, already Arrived. Tap the pet's tag on the way out to close it."}
       onClose={onClose} busy={busy}
       footer={<><button type="button" className="btn btn-quiet" onClick={onClose} disabled={busy}>Cancel</button>
-        <button type="button" className="btn" onClick={save} disabled={busy || !pet}>{busy ? 'Saving…' : admit ? (pet ? `Admit ${pet.name}` : 'Admit Now') : pet ? `Check In ${pet.name}` : 'Check In Now'}</button></>}>
-      <ErrorNote error={error} />
+        <button type="button" className="btn" onClick={save} disabled={busy || !pet || !day}>{busy ? 'Saving…' : admit ? (pet ? `Admit ${pet.name}` : 'Admit Now') : pet ? `Check In ${pet.name}` : 'Check In Now'}</button></>}>
+      <ErrorNote error={error && !Object.keys(errors).length ? error : null} />
       {pet && givenPet ? (
         <div className="setting-line"><PetAvatar species={pet.species} /><div><strong>{pet.name}</strong><span className="cell-sub">{pet.owner?.name || pet.ownerName}</span></div></div>
       ) : <PetPicker value={pet} onPick={setPet} />}
       {pet && (
         <>
           <section className="form-section">
+            <Field label="Visit Date" error={errors.day}>{(a) => <input {...a} type="date" value={day} onChange={(e) => setDay(e.target.value)} required />}</Field>
             <Field label="Reason for the Visit" optional>{(a) => <input {...a} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder="e.g. vomiting since this morning" />}</Field>
           </section>
           <details className="form-section" open>
