@@ -347,7 +347,6 @@ export default function AppointmentsPage() {
 
       <div className="stack">
         {params.get('ref') && <BookingRef refNo={params.get('ref')} onClear={() => update({ ref: '' })} />}
-        <InClinic />
         <div className="view-bar">
           <ul className="legend" aria-label="Status colours">
             {['accepted', 'arrived', 'started', 'inpatient', 'dispense', 'completed', 'cancelled', 'no_show'].map((s) => (

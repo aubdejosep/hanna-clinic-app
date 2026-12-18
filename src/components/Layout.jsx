@@ -3,7 +3,7 @@ import { BalanceCheckInAlert } from './Balances.jsx'
 import { TypingHost } from './ReceiptTyping.jsx'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { BookOpenText, ReceiptText, PanelLeftClose, PanelLeftOpen, ChevronDown, ChevronRight, ChevronsUpDown, Images, LogOut, Menu, MonitorSmartphone, Settings, X } from 'lucide-react'
-import { AppointmentsClockIcon, BoardOverviewIcon, ClinicHouseIcon, ClientsOwnerDogIcon, FinancesCoinsIcon, GuideCompassIcon, InventoryLayersIcon, MedicalCatNurseIcon, PrescriptionDogRxIcon } from './MenuIcons.jsx'
+import { AppointmentsClockIcon, BoardOverviewIcon, CertificatesBadgeIcon, ClinicHouseIcon, ClientsOwnerDogIcon, FinancesCoinsIcon, GuideCompassIcon, InventoryLayersIcon, MedicalCatNurseIcon, PrescriptionDogRxIcon } from './MenuIcons.jsx'
 import { api } from '../lib/api.js'
 import { useApi } from '../lib/useApi.js'
 import { useLogo } from '../lib/logo.js'
@@ -30,6 +30,7 @@ const NAV = [
   ] },
   { label: 'Appointments', icon: AppointmentsClockIcon, children: [
     { to: '/appointments', label: 'Appointment List' },
+    { to: '/appointments/in-clinic', label: 'In Clinic Now' },
     { to: '/appointments/missing-follow-up', label: 'Missing Follow-Up', countKey: 'missingFollowUp' },
   ] },
   { label: 'Clients', icon: ClientsOwnerDogIcon, children: [
@@ -43,6 +44,9 @@ const NAV = [
   { label: 'Prescriptions', icon: PrescriptionDogRxIcon, children: [
     { to: '/prescription/medications', label: 'Medication List' },
     { to: '/prescription/medications/new', label: 'Add Medication' },
+  ] },
+  { label: 'Certificates', icon: CertificatesBadgeIcon, children: [
+    { to: '/certificates/health', label: 'Health Certificate' },
   ] },
   { label: 'Inventory', icon: InventoryLayersIcon, children: [
     { to: '/inventory', label: 'Product List' },

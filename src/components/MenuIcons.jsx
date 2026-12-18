@@ -139,3 +139,16 @@ export function GuideCompassIcon(props) {
     </svg>
   )
 }
+
+// Certificates: official document with ribbon seal
+export function CertificatesBadgeIcon(props) {
+  return (
+    <svg {...BASE} {...props}>
+      <path d="M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-3.5" />
+      <path d="M9.5 16.5H5A1.5 1.5 0 0 1 3.5 15V6A1.5 1.5 0 0 1 5 4.5" />
+      <path d="M7.5 8.5h9M7.5 11.5h5" />
+      <circle cx="12.5" cy="15.5" r="2.7" />
+      <path d="m11 17.8-.6 3.2 2.1-1.2 2.1 1.2-.6-3.2" />
+    </svg>
+  )
+}

@@ -16,6 +16,7 @@ import VetAssistImportPage from './pages/VetAssistImportPage.jsx'
 import MessagesSettingsPage from './pages/MessagesSettingsPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import AppointmentsPage from './pages/AppointmentsPage.jsx'
+import InClinicPage from './pages/InClinicPage.jsx'
 import AppointmentPage from './pages/AppointmentPage.jsx'
 import MissingFollowUpPage from './pages/MissingFollowUpPage.jsx'
 import RecordsPage from './pages/RecordsPage.jsx'
@@ -38,6 +39,7 @@ import UserGuidePage from './pages/UserGuidePage.jsx'
 import CommissionsPage from './pages/CommissionsPage.jsx'
 import InboxPage from './pages/InboxPage.jsx'
 import MedicationsPage from './pages/MedicationsPage.jsx'
+import HealthCertificatesPage from './pages/HealthCertificatesPage.jsx'
 import { applyBrandColors, applyDisplay } from './lib/theme.js'
 import { setLogoVersion } from './lib/logo.js'
 import { setInboxSoundVersion } from './lib/inboxSound.js'
@@ -84,6 +86,7 @@ export default function App() {
         <Route path="clients/:id" element={<OwnerPage />} />
         <Route path="pets/:id" element={<PetPage />} />
         <Route path="appointments" element={<AppointmentsPage />} />
+        <Route path="appointments/in-clinic" element={<InClinicPage />} />
         <Route path="appointments/missing-follow-up" element={<MissingFollowUpPage />} />
         <Route path="appointments/:id" element={<AppointmentPage />} />
         <Route path="records" element={<RecordsPage />} />
@@ -117,6 +120,7 @@ export default function App() {
         <Route path="prescription/medications" element={<MedicationsPage />} />
         <Route path="prescription/medications/new" element={<MedicationsPage />} />
         <Route path="prescription/medications/:id/edit" element={<MedicationsPage />} />
+        <Route path="certificates/health" element={<HealthCertificatesPage />} />
         <Route path="inbox" element={<InboxPage />} />
         <Route path="*" element={<ComingSoon module="missing" />} />
       </Route>
