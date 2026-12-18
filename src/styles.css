@@ -2478,10 +2478,16 @@ td .sms-ref { display: block; white-space: nowrap; font-variant-numeric: tabular
 .review-switch.is-on .review-knob { transform: translateX(34px); }
 .review-switch:disabled { opacity: .55; cursor: not-allowed; }
 
-.vax-history { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border); }
-.vax-history-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.vax-history-item { display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-alt); border: 1px solid var(--border); }
-.vax-history-item .badge { justify-self: start; }
+.vax-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.vax-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.vax-card { border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow-sm); overflow: hidden; }
+.vax-card-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; transition: background-color var(--ease); }
+.vax-card-row:hover { background: var(--surface-alt); }
+.vax-badge { width: 38px; height: 38px; flex: 0 0 38px; border-radius: 10px; background: var(--teal-deep); color: #fff; font: 700 15px/38px var(--font-head); text-align: center; }
+.vax-card-meta { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.vax-card-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--heading); }
+.vax-card-actions { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+.vax-card-body { padding: 12px 14px; border-top: 1px solid var(--border); background: var(--surface-alt); }
 .vax-prev-box { border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-alt); padding: 10px 12px; }
 .vax-prev-box summary { cursor: pointer; font-size: var(--fs-small); color: var(--heading); }
 .vax-prev-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; max-height: 220px; overflow: auto; }
