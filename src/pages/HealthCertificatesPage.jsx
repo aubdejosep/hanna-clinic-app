@@ -160,7 +160,7 @@ function SignaturePad({ value, onChange }) {
   )
 }
 
-function TreatmentSection({ title, buttonLabel, emptyText, namePlaceholder, rows, onChange, defaultBy }) {
+function TreatmentSection({ title, buttonLabel, emptyText, namePlaceholder, listId, staffListId, rows, onChange, defaultBy }) {
   const add = () => onChange([...rows, { name: '', dateGiven: today(), administeredBy: defaultBy || '' }])
   const patch = (i, p) => onChange(rows.map((r, idx) => (idx === i ? { ...r, ...p } : r)))
   const remove = (i) => onChange(rows.filter((_, idx) => idx !== i))
@@ -176,9 +176,9 @@ function TreatmentSection({ title, buttonLabel, emptyText, namePlaceholder, rows
         <div className="stack" style={{ gap: 8 }}>
           {rows.map((r, i) => (
             <div key={i} className="hc-vax-row">
-              <input className="input" value={r.name} placeholder={namePlaceholder} onChange={(e) => patch(i, { name: e.target.value })} maxLength={120} aria-label={`${title} name`} />
+              <input className="input" list={listId} autoComplete="off" value={r.name} placeholder={namePlaceholder} onChange={(e) => patch(i, { name: e.target.value })} maxLength={120} aria-label={`${title} name`} />
               <input className="input" type="date" value={r.dateGiven} onChange={(e) => patch(i, { dateGiven: e.target.value })} aria-label="Date given" />
-              <input className="input" value={r.administeredBy} placeholder="Administered by" onChange={(e) => patch(i, { administeredBy: e.target.value })} maxLength={120} aria-label="Administered by" />
+              <input className="input" list={staffListId} autoComplete="off" value={r.administeredBy} placeholder="Administered by" onChange={(e) => patch(i, { administeredBy: e.target.value })} maxLength={120} aria-label="Administered by" />
               <button type="button" className="icon-btn" onClick={() => remove(i)} aria-label="Remove"><Trash2 /></button>
             </div>
           ))}
@@ -199,7 +199,27 @@ function CertificateWizard({ initial, vetDefaults, onClose, onSaved }) {
   const [error, setError] = useState(null)
   const dq = useDebounced(ownerQuery.trim(), 200)
   const staffDir = useApi('staff/directory')
-  const vets = (staffDir.data?.staff || []).filter((s) => ['vet', 'owner', 'admin'].includes(s.role))
+  const picker = useApi('services/picker')
+  const allStaff = staffDir.data?.staff || []
+  const vets = allStaff.filter((s) => ['vet', 'owner', 'admin'].includes(s.role))
+  const serviceOptions = (() => {
+    const seen = new Set()
+    const out = []
+    const push = (name) => {
+      const n = String(name || '').trim()
+      if (!n) return
+      const k = n.toLowerCase()
+      if (seen.has(k)) return
+      seen.add(k)
+      out.push(n)
+    }
+    for (const s of picker.data?.services || []) {
+      push(s.name)
+      for (const v of s.variations || []) push(v.name)
+    }
+    for (const p of picker.data?.products || []) push(p.name)
+    return out
+  })()
 
   const set = (patch) => setF((x) => ({ ...x, ...patch }))
 
@@ -433,11 +453,15 @@ function CertificateWizard({ initial, vetDefaults, onClose, onSaved }) {
 
       {step === 3 && (
         <section className="form-section">
+          <datalist id="hc-services-list">{serviceOptions.map((n) => <option key={n} value={n} />)}</datalist>
+          <datalist id="hc-staff-list">{allStaff.map((s) => <option key={s.id} value={s.name} />)}</datalist>
           <TreatmentSection
             title="Vaccination Records"
             buttonLabel="Add Vaccine"
             emptyText='No vaccination records added yet. Click "Add Vaccine" to add one.'
             namePlaceholder="e.g. Anti-Rabies, 5-in-1"
+            listId="hc-services-list"
+            staffListId="hc-staff-list"
             rows={f.vaccinations}
             onChange={(vaccinations) => set({ vaccinations })}
             defaultBy={f.vetName}
@@ -447,6 +471,8 @@ function CertificateWizard({ initial, vetDefaults, onClose, onSaved }) {
             buttonLabel="Add Treatment"
             emptyText='No deworming recorded yet. Click "Add Treatment" to add one.'
             namePlaceholder="e.g. Drontal Plus"
+            listId="hc-services-list"
+            staffListId="hc-staff-list"
             rows={f.deworming}
             onChange={(deworming) => set({ deworming })}
             defaultBy={f.vetName}
@@ -456,6 +482,8 @@ function CertificateWizard({ initial, vetDefaults, onClose, onSaved }) {
             buttonLabel="Add Treatment"
             emptyText='No tick/flea recorded yet. Click "Add Treatment" to add one.'
             namePlaceholder="e.g. Bravecto, NexGard"
+            listId="hc-services-list"
+            staffListId="hc-staff-list"
             rows={f.tickFlea}
             onChange={(tickFlea) => set({ tickFlea })}
             defaultBy={f.vetName}
