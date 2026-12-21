@@ -61,10 +61,15 @@ function serviceItem(c, s, variationId, weight, species) {
 }
 
 // Price from the lists: a service at its size's price, a product per unit × quantity.
+function basePrice(c, it) {
+  if (it.serviceId) return (it.variationId ? c.vById[it.variationId]?.v.price : c.sById[it.serviceId]?.price) ?? null
+  if (it.productId) return c.pById[it.productId]?.price ?? null
+  return null
+}
 function priceOf(c, it) {
-  if (it.serviceId) return (it.variationId ? c.vById[it.variationId]?.v.price : c.sById[it.serviceId]?.price) || 0
-  if (it.productId) return (c.pById[it.productId]?.price || 0) * (it.qty || 1)
-  return 0
+  const hasCustom = it.price !== undefined && it.price !== '' && Number.isFinite(Number(it.price))
+  const unit = hasCustom ? Number(it.price) : (basePrice(c, it) || 0)
+  return unit * (it.serviceId ? 1 : (it.qty || 1))
 }
 const unitWord = (unit, n) => (unit ? `${unit}${n === 1 || ['ml'].includes(unit) ? '' : unit === 'box' ? 'es' : 's'}` : '')
 
@@ -339,18 +344,56 @@ export function ServicePicker({ items, setItems, products, petId, appointmentId,
         </>
       )}
 
-      {details.length > 0 && (
+      {items.length > 0 && (
         <section className="form-section">
-          <h3 className="label">Details</h3>
-          {details.map(([it, n]) => it.needsSize ? (
-            <SizeChoice key={n} c={c} it={it} onPick={(variationId) => update(n, { variationId, needsSize: false })} />
-          ) : (
-            <div key={n} className="qa-med">
-              <strong>{it.name}</strong>
-              <Field label="Dose or Instructions" optional>{(a) => <input {...a} value={it.detail || ''} onChange={(e) => update(n, { detail: e.target.value.slice(0, 80) })} placeholder="e.g. ½ tab twice a day, 3 days" />}</Field>
-              <Field label={`Quantity${c.pById[it.productId]?.unit ? ` (${unitWord(c.pById[it.productId].unit, 2)})` : ''}`}>{(a) => <input {...a} value={it.qty || 1} onChange={(e) => update(n, { qty: Math.max(1, Math.min(99, Number(e.target.value.replace(/[^\d]/g, '')) || 1)) })} inputMode="numeric" style={{ width: 72 }} />}</Field>
-            </div>
-          ))}
+          <h3 className="label">Selected Items &amp; Prices</h3>
+          {items.map((it, n) => {
+            const def = basePrice(c, it)
+            const val = it.price !== undefined ? it.price : (def != null ? String(def) : '')
+            const priceField = (
+              <Field label={it.kind === 'product' ? 'Unit Price (₱)' : 'Price (₱)'}>
+                {(a) => (
+                  <input
+                    {...a}
+                    value={val}
+                    inputMode="decimal"
+                    placeholder="0"
+                    style={{ width: 108 }}
+                    onChange={(e) => {
+                      const raw = e.target.value.replace(/[^\d.]/g, '')
+                      update(n, { price: raw })
+                    }}
+                  />
+                )}
+              </Field>
+            )
+            if (it.needsSize) {
+              return (
+                <div key={n} className="stack" style={{ gap: 8 }}>
+                  <SizeChoice c={c} it={it} onPick={(variationId) => update(n, { variationId, needsSize: false, price: undefined })} />
+                  {priceField}
+                </div>
+              )
+            }
+            if (it.kind === 'product') {
+              return (
+                <div key={n} className="qa-med">
+                  <strong>{it.name}</strong>
+                  <Field label="Dose or Instructions" optional>{(a) => <input {...a} value={it.detail || ''} onChange={(e) => update(n, { detail: e.target.value.slice(0, 80) })} placeholder="e.g. ½ tab twice a day, 3 days" />}</Field>
+                  <div className="inline-row" style={{ gap: 10, alignItems: 'flex-end' }}>
+                    <Field label={`Quantity${c.pById[it.productId]?.unit ? ` (${unitWord(c.pById[it.productId].unit, 2)})` : ''}`}>{(a) => <input {...a} value={it.qty || 1} onChange={(e) => update(n, { qty: Math.max(1, Math.min(99, Number(e.target.value.replace(/[^\d]/g, '')) || 1)) })} inputMode="numeric" style={{ width: 72 }} />}</Field>
+                    {priceField}
+                  </div>
+                </div>
+              )
+            }
+            return (
+              <div key={n} className="qa-med" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+                <strong>{labelOf(c, it)}</strong>
+                {priceField}
+              </div>
+            )
+          })}
         </section>
       )}
 
@@ -479,8 +522,10 @@ function ServiceCard({ s, items, existing, toggle, quick, c, weight }) {
 }
 
 // Items as the server wants them (labels and screen-only flags dropped).
-export const toSend = (items) => items.map(({ serviceId, variationId, productId, name, detail, kind, qty }) => (
-  serviceId ? { serviceId, variationId } : { productId, name, detail, kind: productId ? 'product' : kind, qty }))
+export const toSend = (items) => items.map(({ serviceId, variationId, productId, name, detail, kind, qty, price }) => {
+  const custom = price !== undefined && price !== '' && Number.isFinite(Number(price)) ? { price: Number(price) } : {}
+  return serviceId ? { serviceId, variationId, ...custom } : { productId, name, detail, kind: productId ? 'product' : kind, qty, ...custom }
+})
 
 export const METHODS = [['cash', 'Cash'], ['gcash', 'GCash'], ['maya', 'Maya'], ['card', 'Card'], ['bank', 'Bank Transfer'], ['no_charge', 'No Charge']]
 export const METHOD_LABEL = Object.fromEntries(METHODS)
