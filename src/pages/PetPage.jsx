@@ -11,7 +11,7 @@ import { api } from '../lib/api.js'
 import { BookPanel, StatusBadge, WalkInPanel } from '../components/AppointmentPanels.jsx'
 import { AssignTagPanel, appointmentsChanged, useAppointmentsChanged } from '../components/TagCheckIn.jsx'
 import { prettyTime } from '../lib/appointments.js'
-import { ClinicalHistoryTable, MedicalHistory, VaccinationsCard } from '../components/MedicalRecords.jsx'
+import { ClinicalHistoryTable, MedicalHistory } from '../components/MedicalRecords.jsx'
 
 function PetAppointments({ pet, onBook }) {
   const { data, error, reload } = useApi(`appointments?petId=${pet.id}&size=10`)
@@ -157,7 +157,6 @@ export default function PetPage() {
               )}
             </div>
           </section>
-          <VaccinationsCard data={records.data} />
         </div>
       </div>
 
