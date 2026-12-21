@@ -79,11 +79,6 @@ function Lightbox({ images, at, setAt }) {
 }
 
 const formatStamp = (iso) => `${prettyDay(new Date(Date.parse(iso) + 8 * 3600e3).toISOString().slice(0, 10))} ${new Date(iso).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' })}`
-const fmtChangeVal = (field, val) => {
-  if (val == null || val === '') return '(empty)'
-  if (field === 'Date' && /^\d{4}-\d{2}-\d{2}$/.test(val)) return prettyDay(val)
-  return val
-}
 
 export function Entry({ e, as: Tag = 'li' }) {
   const [showLog, setShowLog] = useState(false)
@@ -97,7 +92,6 @@ export function Entry({ e, as: Tag = 'li' }) {
     <Tag className="entry">
       <div className="entry-head">
         <EntryBadge type={d.booked ? 'services' : e.type} />
-        {e.day && <span className="badge badge-soft">{prettyDay(e.day)}</span>}
         {e.title && <strong>{e.title}</strong>}
       </div>
       {e.description && <p className="entry-text">{e.description}</p>}
@@ -126,23 +120,9 @@ export function Entry({ e, as: Tag = 'li' }) {
         <ul className="entry-changelog" aria-label="Edit changelog">
           {log.map((item) => (
             <li key={item.id}>
-              <div>
-                <strong>{item.by}</strong>
-                {item.changed?.length ? <span> · edited {item.changed.join(', ')}</span> : <span> · edited entry</span>}
-                <span className="cell-sub"> · {formatStamp(item.at)}</span>
-              </div>
-              {item.changes?.length > 0 && (
-                <ul className="entry-changelog-diffs">
-                  {item.changes.map((c, idx) => (
-                    <li key={idx}>
-                      <span className="entry-diff-field">{c.field}:</span>{' '}
-                      <span className="entry-diff-old">{fmtChangeVal(c.field, c.oldValue)}</span>{' '}
-                      <span aria-hidden="true">→</span>{' '}
-                      <span className="entry-diff-new">{fmtChangeVal(c.field, c.newValue)}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <strong>{item.by}</strong>
+              {item.changed?.length ? <span> · edited {item.changed.join(', ')}</span> : <span> · edited entry</span>}
+              <span className="cell-sub"> · {formatStamp(item.at)}</span>
             </li>
           ))}
         </ul>

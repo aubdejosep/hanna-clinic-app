@@ -5,7 +5,6 @@
 
 import { json, fail, readJson, audit } from '../../../../../lib/http.js'
 import { WRITERS, entryInput } from '../../../../../lib/recordInput.js'
-import { diffEntryChanges, recordEntryAudit } from '../../../../../lib/recordAudit.js'
 
 async function load(env, params) {
   return env.DB.prepare(`SELECT e.* FROM medical_entries e JOIN medical_records m ON m.id = e.record_id
@@ -21,56 +20,37 @@ export async function onRequestPatch({ request, env, params, data }) {
   if (Object.keys(errors).length) return fail(400, 'Some details need fixing.', { errors })
   const sets = []
   const binds = []
-  const next = {}
-  if ('day' in values) {
-    sets.push('day = ?')
-    binds.push(values.day)
-    next.day = values.day
-  }
   if ('vaccines' in values && e.type === 'vaccination') {
-    const itemsJson = JSON.stringify((values.vaccines || []).map((name) => ({ kind: 'vaccine', name })))
     sets.push('items = ?')
-    binds.push(itemsJson)
-    next.itemsJson = itemsJson
+    binds.push(JSON.stringify((values.vaccines || []).map((name) => ({ kind: 'vaccine', name }))))
   }
   if ('medicines' in values && e.type === 'prescription') {
-    const itemsJson = JSON.stringify((values.medicines || []).map((m) => ({
+    sets.push('items = ?')
+    binds.push(JSON.stringify((values.medicines || []).map((m) => ({
       kind: 'product',
       name: m.name,
       detail: m.dose,
       qty: m.qty || null,
       ...(m.productId ? { productId: m.productId } : {}),
       ...(m.dispense ? {} : { notes: 'Not given from the clinic' }),
-    })))
-    sets.push('items = ?')
-    binds.push(itemsJson)
-    next.itemsJson = itemsJson
+    }))))
   }
   if ('title' in values) {
     const fallbackTitle = e.type === 'prescription' ? 'Prescription' : e.type === 'vaccination' ? ((values.vaccines || []).join(', ').slice(0, 120) || 'Vaccination') : null
-    const nextTitle = values.title || fallbackTitle
     sets.push('title = ?')
-    binds.push(nextTitle)
-    next.title = nextTitle
+    binds.push(values.title || fallbackTitle)
   }
-  if ('description' in values) {
-    sets.push('description = ?')
-    binds.push(values.description)
-    next.description = values.description
-  }
-  if ('details' in values) {
-    const detailsJson = Object.keys(values.details).length ? JSON.stringify(values.details) : null
-    sets.push('details = ?')
-    binds.push(detailsJson)
-    next.detailsJson = detailsJson
-  }
+  if ('description' in values) { sets.push('description = ?'); binds.push(values.description) }
+  if ('details' in values) { sets.push('details = ?'); binds.push(Object.keys(values.details).length ? JSON.stringify(values.details) : null) }
   if (!sets.length) return fail(400, 'Nothing to change.')
-  const now = new Date().toISOString()
-  const changes = diffEntryChanges(e, next)
-  const changed = changes.map((c) => c.field)
-  await env.DB.prepare(`UPDATE medical_entries SET ${sets.join(', ')}, updated_at = ?, updated_by = ? WHERE id = ?`).bind(...binds, now, data.staff.name, e.id).run()
-  await recordEntryAudit(env, e, changes, data.staff.name, now)
-  await audit(env, data.staff.email, 'edit_record', 'medical_entry', e.id, { by: data.staff.name, changed, changes, before: { day: e.day, title: e.title, description: e.description, details: e.details } })
+  const changed = []
+  if ('title' in values && (values.title || null) !== (e.title || null)) changed.push('Title')
+  if ('description' in values && (values.description || null) !== (e.description || null)) changed.push('Description')
+  if ('vaccines' in values && e.type === 'vaccination') changed.push('Vaccines')
+  if ('medicines' in values && e.type === 'prescription') changed.push('Medicines')
+  if ('details' in values) changed.push('Treatment Plan')
+  await env.DB.prepare(`UPDATE medical_entries SET ${sets.join(', ')}, updated_at = ?, updated_by = ? WHERE id = ?`).bind(...binds, new Date().toISOString(), data.staff.name, e.id).run()
+  await audit(env, data.staff.email, 'edit_record', 'medical_entry', e.id, { by: data.staff.name, changed, before: { title: e.title, description: e.description, details: e.details } })
   return json({ ok: true })
 }
 

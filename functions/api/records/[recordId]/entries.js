@@ -31,8 +31,8 @@ export async function onRequestPost({ request, env, params, data }) {
   const fallbackTitle = v.type === 'prescription' ? 'Prescription' : v.type === 'vaccination' ? ((v.vaccines || []).join(', ').slice(0, 120) || 'Vaccination') : null
   const row = await env.DB.prepare(`INSERT INTO medical_entries (record_id, pet_id, day, type, title, description, items, details, sort, created_by, staff_id)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
-    .bind(recId, rec.pet_id, v.day, v.type, v.title || fallbackTitle, v.description, JSON.stringify(items),
+    .bind(recId, rec.pet_id, rec.day, v.type, v.title || fallbackTitle, v.description, JSON.stringify(items),
       v.details && Object.keys(v.details).length ? JSON.stringify(v.details) : null, Math.min(sort.n, 999), data.staff.name, data.staff.id).first()
-  await audit(env, data.staff.email, 'write_record', 'medical_entry', row.id, { record: recId, day: v.day, type: v.type, title: v.title || fallbackTitle })
+  await audit(env, data.staff.email, 'write_record', 'medical_entry', row.id, { record: recId, type: v.type, title: v.title || fallbackTitle })
   return json({ ok: true, entryId: row.id }, 201)
 }

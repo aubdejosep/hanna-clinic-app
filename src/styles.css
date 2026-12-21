@@ -2417,13 +2417,6 @@ td .sms-ref { display: block; white-space: nowrap; font-variant-numeric: tabular
 }
 .entry-changelog li { line-height: 1.4; }
 .entry-changelog .cell-sub { display: inline; }
-.entry-changelog-diffs {
-  list-style: none; margin: 4px 0 2px; padding: 0 0 0 12px;
-  border-left: 2px solid var(--border); display: grid; gap: 3px;
-}
-.entry-diff-field { font-weight: 600; color: var(--text); }
-.entry-diff-old { color: var(--muted); text-decoration: line-through; word-break: break-word; }
-.entry-diff-new { color: var(--text); word-break: break-word; }
 
 /* Clinic Operations ▸ Campaigns */
 .camp-templates { display: flex; flex-wrap: wrap; gap: 8px; }
