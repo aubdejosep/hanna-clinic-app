@@ -528,3 +528,119 @@ export function VisitRecord({ petId, day, showEmpty }) {
     </section>
   )
 }
+
+// Pet record page: vaccination, diagnosis and notes history in one clean filterable table.
+export function ClinicalHistoryTable({ pet, data, error }) {
+  const [filter, setFilter] = useState('all')
+  const [page, setPage] = useState(1)
+  const pageSize = 10
+
+  const rows = useMemo(() => {
+    const out = []
+    for (const r of data?.records || []) {
+      for (const e of r.entries || []) {
+        const isVax = e.type === 'vaccination'
+        const isDx = e.type === 'diagnosis'
+        const isNote = e.type === 'note' && !e.auto && !e.details?.booked
+        if (!isVax && !isDx && !isNote) continue
+        const itemsLine = (e.items || []).map(itemText).filter(Boolean).join(', ')
+        const title = isVax ? (itemsLine || e.title || 'Vaccination') : (e.title || (isDx ? 'Diagnosis' : 'Note'))
+        out.push({
+          id: e.id,
+          day: e.day || r.day,
+          type: e.type,
+          title,
+          detail: isVax ? e.description : [e.description, itemsLine].filter(Boolean).join('\n'),
+          by: e.by || (e.auto ? 'Check-out' : null),
+          appointmentId: r.appointmentId,
+          appointmentNo: r.appointmentNo,
+        })
+      }
+    }
+    return out.sort((a, b) => String(b.day || '').localeCompare(String(a.day || '')) || b.id - a.id)
+  }, [data])
+
+  const counts = useMemo(() => ({
+    all: rows.length,
+    vaccination: rows.filter((x) => x.type === 'vaccination').length,
+    diagnosis: rows.filter((x) => x.type === 'diagnosis').length,
+    note: rows.filter((x) => x.type === 'note').length,
+  }), [rows])
+
+  const filtered = useMemo(() => (filter === 'all' ? rows : rows.filter((x) => x.type === filter)), [rows, filter])
+  const pages = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const at = Math.min(page, pages)
+  const slice = filtered.slice((at - 1) * pageSize, at * pageSize)
+
+  return (
+    <section className="card">
+      <div className="card-head">
+        <div>
+          <h2>Vaccination, Diagnosis &amp; Notes History</h2>
+          <p>{data ? `${rows.length} ${rows.length === 1 ? 'entry' : 'entries'} for ${pet.name}` : '…'}</p>
+        </div>
+      </div>
+      {error ? (
+        <div className="card-pad"><ErrorNote error={error} /></div>
+      ) : !data ? (
+        <PawLoader small label="Loading history…" />
+      ) : !rows.length ? (
+        <p className="card-pad muted" style={{ margin: 0 }}>No vaccinations, diagnoses or notes recorded for {pet.name} yet.</p>
+      ) : (
+        <>
+          <div className="toolbar">
+            <div className="tabs" role="group" aria-label="Filter history">
+              {[
+                ['all', 'All'],
+                ['vaccination', 'Vaccinations'],
+                ['diagnosis', 'Diagnosis'],
+                ['note', 'Notes'],
+              ].map(([k, label]) => (
+                <button key={k} type="button" className="tab" aria-pressed={filter === k} onClick={() => { setFilter(k); setPage(1) }}>
+                  {label} <span className="tab-count">{counts[k]}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          {!filtered.length ? (
+            <p className="card-pad muted" style={{ margin: 0 }}>No entries in this category yet.</p>
+          ) : (
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Type</th>
+                  <th>Details</th>
+                  <th className="hide-sm">Recorded By</th>
+                </tr>
+              </thead>
+              <tbody>
+                {slice.map((row) => (
+                  <tr key={row.id} style={{ cursor: 'default' }}>
+                    <td className="nowrap" data-label="Date">
+                      <strong>{prettyDay(row.day)}</strong>
+                      {row.appointmentNo && (
+                        <span className="cell-sub">
+                          {row.appointmentId ? <Link to={`/appointments/${row.appointmentId}`}>#{row.appointmentNo}</Link> : `#${row.appointmentNo}`}
+                        </span>
+                      )}
+                    </td>
+                    <td className="nowrap" data-label="Type"><EntryBadge type={row.type} /></td>
+                    <td data-label="Details">
+                      <strong>{row.title}</strong>
+                      {row.detail && <span className="cell-sub" style={{ whiteSpace: 'pre-line' }}>{row.detail}</span>}
+                    </td>
+                    <td className="hide-sm nowrap" data-label="Recorded By">{row.by || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {filtered.length > pageSize && (
+            <Pager page={at} pageSize={pageSize} total={filtered.length} onPage={setPage} noun="entries" />
+          )}
+        </>
+      )}
+    </section>
+  )
+}

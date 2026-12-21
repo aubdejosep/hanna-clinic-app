@@ -16,7 +16,7 @@ export async function onRequestGet({ env, request, data }) {
   const manager = canManage(data.staff)
   const [owners, pets, products, services] = await env.DB.batch([
     env.DB.prepare(`SELECT o.id, o.full_name, o.customer_no, o.mobile, o.email,
-        (SELECT COUNT(*) FROM pets p WHERE p.owner_id = o.id AND p.deleted_at IS NULL) AS pets
+        (SELECT group_concat(p.name, ', ') FROM pets p WHERE p.owner_id = o.id AND p.deleted_at IS NULL) AS pet_names
       FROM owners o WHERE o.deleted_at IS NULL AND (o.full_name LIKE ?1 OR o.customer_no LIKE ?1 OR o.email LIKE ?1 OR o.mobile = ?2 OR o.mobile LIKE ?3)
       ORDER BY o.full_name LIKE ?4 DESC, o.full_name COLLATE NOCASE LIMIT 6`).bind(like, mobile || '-', phone, `${q}%`),
     env.DB.prepare(`SELECT p.id, p.name, p.species, p.breed, p.deceased_on, o.full_name AS owner_name FROM pets p JOIN owners o ON o.id = p.owner_id
@@ -37,7 +37,7 @@ export async function onRequestGet({ env, request, data }) {
   ])
   return json({
     q, receipts, invoices, checks,
-    owners: owners.results.map((o) => ({ id: o.id, name: o.full_name, customerNo: o.customer_no, mobile: localMobile(o.mobile), email: o.email, pets: o.pets })),
+    owners: owners.results.map((o) => ({ id: o.id, name: o.full_name, customerNo: o.customer_no, mobile: localMobile(o.mobile), email: o.email, petNames: o.pet_names || '' })),
     pets: pets.results.map((p) => ({ id: p.id, name: p.name, species: p.species, breed: p.breed, owner: p.owner_name, deceased: !!p.deceased_on })),
     products: products.results.map((p) => ({ id: p.id, name: p.name, category: p.category, unit: p.unit, price: p.price_cents == null ? null : p.price_cents / 100, onHand: p.counted_at ? p.on_hand : null })),
     services: services.results.map((s) => ({ id: s.id, name: s.name, category: s.category, price: s.price_cents / 100,

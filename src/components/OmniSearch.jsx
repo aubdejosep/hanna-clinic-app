@@ -92,7 +92,16 @@ export default function OmniSearch({ mobile }) {
                   {it.r && <><span className="omni-icon"><Receipt aria-hidden /></span><span><strong>{it.r.receiptNo ? `OR ${it.r.receiptNo}` : `QR ${it.r.receiptQr}`}{it.r.photo && <Camera className="omni-photo" aria-label="Has a photo" />}</strong><span className="cell-sub">{[it.r.book === 'staff' ? 'Staff’s Receipts' : 'Ledger', prettyDay(it.r.day), it.r.client, it.r.pets, it.r.amount ? peso(it.r.amount) : null].filter(Boolean).join(' · ')}</span></span></>}
                   {it.c && <><span className="omni-icon"><Landmark aria-hidden /></span><span><strong>{it.c.checkNo ? `Check ${it.c.checkNo}` : 'Check Payment'}{it.c.photo && <Camera className="omni-photo" aria-label="Has a photo" />}</strong><span className="cell-sub">{[it.c.payee, it.c.amount ? peso(it.c.amount) : null, `Released ${prettyDay(it.c.day)}`, it.c.checkDate && it.c.checkDate !== it.c.day ? `Check Date ${prettyDay(it.c.checkDate)}` : null, it.c.particulars].filter(Boolean).join(' · ')}</span></span></>}
                   {it.v && <><span className="omni-icon"><FileText aria-hidden /></span><span><strong>Invoice {it.v.invoiceNo}</strong><span className="cell-sub">{[it.v.day && prettyDay(it.v.day), it.v.client, it.v.pet, it.v.amount != null && peso(it.v.amount), it.v.unpaid && 'Unpaid', it.v.source === 'old' ? 'Old system' : 'Visit'].filter(Boolean).join(' · ')}</span></span></>}
-                  {it.o && <><span className="omni-icon"><UserRound aria-hidden /></span><span><strong>{it.o.name}</strong><span className="cell-sub">{[it.o.customerNo, it.o.mobile, it.o.email, `${it.o.pets} pet${it.o.pets === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</span></span></>}
+                  {it.o && (
+                    <>
+                      <span className="omni-icon"><UserRound aria-hidden /></span>
+                      <span>
+                        <strong>{it.o.name}</strong>
+                        <span className="cell-sub">{[it.o.customerNo, it.o.mobile, it.o.email].filter(Boolean).join(' · ')}</span>
+                        {it.o.petNames && <span className="cell-sub"><PawPrint size={11} aria-hidden style={{ verticalAlign: '-1px', marginRight: 4 }} />{it.o.petNames}</span>}
+                      </span>
+                    </>
+                  )}
                   {it.p && <><PetAvatar species={it.p.species} /><span><strong>{it.p.name}</strong><span className="cell-sub">{[it.p.breed, it.p.owner, it.p.deceased && 'Passed away'].filter(Boolean).join(' · ')}</span></span></>}
                   {it.i && <><span className="omni-icon"><Package aria-hidden /></span><span><strong>{it.i.name}</strong><span className="cell-sub">{[it.i.category, it.i.price != null && `${peso(it.i.price)} per ${it.i.unit}`, it.i.onHand != null && `${it.i.onHand} ${plural(it.i.unit, it.i.onHand)} in stock`].filter(Boolean).join(' · ')}</span></span></>}
                   {it.s && (
