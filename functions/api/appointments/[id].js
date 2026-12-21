@@ -3,7 +3,7 @@
 // PATCH /api/appointments/:id  {emergency, reason, staffIds, weightKg, followUpDays, followUpReason}  -> saves only the fields sent
 //      weightKg also becomes the pet's latest weight. followUpDays null clears Needs a Follow-Up.
 
-import { json, fail, readJson, clean, cleanMultiline, audit } from '../../../lib/http.js'
+import { json, fail, readJson, clean, cleanMultiline, isoDay, audit } from '../../../lib/http.js'
 import { petOut } from '../../../lib/clients.js'
 import { loadAppointment, apptNo, NEXT, fillBlankItems, undoTarget } from '../../../lib/appointments.js'
 import { syncVisitRecord, visitRecordId } from '../../../lib/visitRecord.js'
@@ -68,6 +68,18 @@ export async function onRequestPatch({ request, env, params, data }) {
   const now = new Date().toISOString()
   const stmts = []
   const fields = []
+  let dayChanged = null
+  if ('day' in body) {
+    const nextDay = isoDay(body.day)
+    if (!nextDay) return fail(400, 'Choose a valid date.', { errors: { day: 'Choose a valid date.' } })
+    if (nextDay !== row.day) {
+      stmts.push(env.DB.prepare('UPDATE appointments SET day = ?, updated_at = ? WHERE id = ?').bind(nextDay, now, id))
+      stmts.push(env.DB.prepare("UPDATE medical_records SET day = ? WHERE appointment_id = ? AND source = 'staff' AND deleted_at IS NULL").bind(nextDay, id))
+      stmts.push(env.DB.prepare("UPDATE medical_entries SET day = ?, updated_at = ?, updated_by = ? WHERE record_id IN (SELECT id FROM medical_records WHERE appointment_id = ? AND source = 'staff' AND deleted_at IS NULL) AND deleted_at IS NULL").bind(nextDay, now, data.staff.name, id))
+      fields.push('day')
+      dayChanged = { from: row.day, to: nextDay }
+    }
+  }
   if ('emergency' in body) { stmts.push(env.DB.prepare('UPDATE appointments SET emergency = ?, updated_at = ? WHERE id = ?').bind(body.emergency ? 1 : 0, now, id)); fields.push('emergency') }
   if ('reviewRequest' in body) { stmts.push(env.DB.prepare('UPDATE appointments SET review_request = ?, updated_at = ? WHERE id = ?').bind(body.reviewRequest ? 1 : 0, now, id)); fields.push('review_request') }
   if ('reason' in body) { stmts.push(env.DB.prepare('UPDATE appointments SET reason = ?, updated_at = ? WHERE id = ?').bind(cleanMultiline(body.reason, 500) || null, now, id)); fields.push('reason') }
@@ -82,8 +94,9 @@ export async function onRequestPatch({ request, env, params, data }) {
     const kg = raw === '' ? null : Number(raw)
     if (kg !== null && !(kg > 0 && kg < 150)) return fail(400, 'Enter the weight in kg, e.g. 4.5.', { errors: { weightKg: 'Enter the weight in kg, e.g. 4.5.' } })
     const w = kg === null ? null : Math.round(kg * 100) / 100
+    const weightDay = dayChanged?.to || row.day
     stmts.push(env.DB.prepare('UPDATE appointments SET weight_kg = ?, updated_at = ? WHERE id = ?').bind(w, now, id))
-    if (w !== null) stmts.push(env.DB.prepare('UPDATE pets SET weight_kg = ?, weight_on = ?, updated_at = ? WHERE id = ? AND (weight_on IS NULL OR weight_on <= ?)').bind(w, row.day, now, row.pet_id, row.day))
+    if (w !== null) stmts.push(env.DB.prepare('UPDATE pets SET weight_kg = ?, weight_on = ?, updated_at = ? WHERE id = ? AND (weight_on IS NULL OR weight_on <= ?)').bind(w, weightDay, now, row.pet_id, weightDay))
     fields.push('weight')
   }
   if ('followUpDays' in body) {
@@ -93,9 +106,12 @@ export async function onRequestPatch({ request, env, params, data }) {
       .bind(days, days === null ? null : clean(body.followUpReason, 200) || null, days === null ? null : data.staff.name, now, id))
     fields.push('follow_up')
   }
-  if (!stmts.length) return fail(400, 'Nothing to change.')
+  if (!stmts.length) {
+    if ('day' in body) return json({ appointment: await loadFull(env, id) })
+    return fail(400, 'Nothing to change.')
+  }
   await env.DB.batch(stmts)
   if (fields.includes('weight') || fields.includes('follow_up')) await syncVisitRecord(env, id, data.staff) // the visit record shows them
-  await audit(env, data.staff.email, 'update', 'appointment', id, { fields })
+  await audit(env, data.staff.email, 'update', 'appointment', id, { fields, ...(dayChanged ? { dayFrom: dayChanged.from, dayTo: dayChanged.to, by: data.staff.name } : {}) })
   return json({ appointment: await loadFull(env, id) })
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { announceCheckIn } from '../lib/checkin-alert.js'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowRight, Ban, CalendarClock, ChevronDown, Wallet, CalendarDays, CircleX, Clock, History, MessageSquare, Nfc, Plus, Siren, Stethoscope, Trash2, TriangleAlert, Undo2, User, UserRound } from 'lucide-react'
+import { ArrowRight, Ban, CalendarClock, ChevronDown, Wallet, CalendarDays, CircleX, Clock, History, MessageSquare, Nfc, Pencil, Plus, Siren, Stethoscope, Trash2, TriangleAlert, Undo2, User, UserRound } from 'lucide-react'
 import { ErrorNote, Field, PageHead, Panel, PetAvatar, SocialFeatureBadge, useToast, PawLoader } from '../components/ui.jsx'
 import { BookPanel, CancelPanel, ReschedulePanel, ServicePicker, StatusBadge } from '../components/AppointmentPanels.jsx'
 import { METHOD_LABEL, PaymentPanel, peso, toSend } from '../components/QuickAdd.jsx'
@@ -308,8 +308,56 @@ function StaffPicker({ a, onChange }) {
   )
 }
 
+// Inline date editor inside the appointment header card.
+function VisitDate({ a, onChange, onDateChanged }) {
+  const [editing, setEditing] = useState(false)
+  const [day, setDay] = useState(a.day)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  async function save() {
+    if (!day) return
+    if (day === a.day) { setEditing(false); return }
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await api(`appointments/${a.id}`, { method: 'PATCH', body: { day } })
+      onChange(res.appointment, `Appointment date changed to ${prettyDay(day)}`)
+      onDateChanged?.()
+      setEditing(false)
+    } catch (err) {
+      setError(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+  if (editing) {
+    return (
+      <div className="stack" style={{ gap: 6 }}>
+        <div className="inline-row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <label className="sr-only" htmlFor="visit-date">Appointment Date</label>
+          <input id="visit-date" type="date" className="input" style={{ width: 'auto' }} value={day} onChange={(e) => setDay(e.target.value)} disabled={busy} autoFocus />
+          <button type="button" className="btn btn-sm" onClick={save} disabled={busy || !day}>{busy ? 'Saving…' : 'Save'}</button>
+          <button type="button" className="btn btn-sm btn-quiet" onClick={() => { setEditing(false); setError(null) }} disabled={busy}>Cancel</button>
+        </div>
+        {error && <span className="field-error">{error.message}</span>}
+      </div>
+    )
+  }
+  return (
+    <span className="appt-when">
+      <CalendarDays aria-hidden />
+      <span>{longDay(a.day)}</span>
+      {a.status !== 'cancelled' && (
+        <button type="button" className="icon-btn" style={{ width: 28, height: 28 }} onClick={() => { setDay(a.day); setError(null); setEditing(true) }} aria-label="Change appointment date" title="Change date">
+          <Pencil size={14} />
+        </button>
+      )}
+    </span>
+  )
+}
+
 // The top of the page: the pet and owner, when, the staff, and today's weight, in one row.
-function VisitBar({ a, onChange }) {
+function VisitBar({ a, onChange, onDateChanged }) {
   const p = a.pet
   return (
     <section className="card visit-bar">
@@ -328,7 +376,7 @@ function VisitBar({ a, onChange }) {
         </div>
       </div>
       <div className="vb-when">
-        <span className="appt-when"><CalendarDays aria-hidden /> {longDay(a.day)}</span>
+        <VisitDate a={a} onChange={onChange} onDateChanged={onDateChanged} />
         <span className="appt-when"><Clock aria-hidden /> {prettyTime(a.time)}<span className="cell-sub">#{a.no}</span></span>
         <span className="vb-chips">
           {a.kind === 'walk_in' && <span className="chip"><UserRound aria-hidden /> Walk-In</span>}
@@ -567,7 +615,7 @@ function AppointmentBody({ a, changed, reload, toast, setPanel, banners }) {
   return (
     <div className="appt-grid">
       <div className="ag-head stack">
-        <VisitBar a={a} onChange={changed} />
+        <VisitBar a={a} onChange={changed} onDateChanged={med.reload} />
         <MissedBar a={a} />
         <BalanceCallout ownerId={a.owner.id} ownerName={a.owner.name} compact />
         {banners.length > 0 && (

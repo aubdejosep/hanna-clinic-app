@@ -171,6 +171,7 @@ export function useVisitMedical({ a, onVisitChanged, toast }) {
   const finish = () => { const back = writing?.back; const kind = writing?.kind; setWriting(null); if (back) setWindowTab(kind) }
   const refreshAll = () => { reload(); onVisitChanged?.() }
   return {
+    reload,
     card: !data && !error ? <section className="card"><PawLoader small label="Loading the medical record…" /></section>
       : <VisitRecordCard a={a} record={record} canWrite={canWrite} open={open} onWrite={(k, e) => write(k, e, false)} onOpen={() => setWindowTab(firstTab())} />,
     history: <RecentHistory pet={a.pet} data={data} error={error} currentDay={a.day} currentAppointmentId={a.id} onChanged={refreshAll} />,
