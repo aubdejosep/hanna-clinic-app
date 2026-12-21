@@ -92,12 +92,13 @@ export default function WritePanel({ petName, day, appointmentId, recordId, kind
   const products = picker.data?.products || []
   const byName = useMemo(() => Object.fromEntries(products.map((p) => [p.name.toLowerCase(), p])), [products])
   const d = entry?.details || {}
+  const [entryDay, setEntryDay] = useState(entry?.day || '')
   const [v, setV] = useState({
     title: entry?.title || '',
     description: entry ? entry.description || '' : DIAGNOSIS_TEMPLATE[kind] || '',
     status: d.status || 'active',
     priority: d.priority || 'medium',
-    start: d.start || day || '',
+    start: d.start || '',
     targetEnd: d.targetEnd || '',
     objectives: d.objectives || '',
     protocol: d.protocol || '',
@@ -163,6 +164,7 @@ export default function WritePanel({ petName, day, appointmentId, recordId, kind
         await api(entryApi(entry.id), {
           method: 'PATCH',
           body: {
+            day: entryDay,
             title: kind === 'vaccination' ? '' : v.title,
             description: v.description,
             ...(details ? { details } : {}),
@@ -175,6 +177,7 @@ export default function WritePanel({ petName, day, appointmentId, recordId, kind
           method: 'POST',
           body: {
             type: kind,
+            day: entryDay,
             title: v.title,
             description: v.description,
             details,
@@ -223,6 +226,9 @@ export default function WritePanel({ petName, day, appointmentId, recordId, kind
       )}>
       <ErrorNote error={error && !Object.keys(errors).length ? error : null} />
       <section className="form-section">
+        <Field label="Date" error={errors.day}>
+          {(f) => <input {...f} type="date" value={entryDay} onChange={(e) => setEntryDay(e.target.value)} required />}
+        </Field>
         {kind === 'vaccination' ? (
           <div className="stack" style={{ gap: 10 }}>
             {Array.isArray(previousVaccinations) && (
