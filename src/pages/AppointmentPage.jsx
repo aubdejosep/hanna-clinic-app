@@ -450,6 +450,12 @@ function Items({ a, onChange, setPanel }) {
   const [picked, setPicked] = useState([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  const [editingId, setEditingId] = useState(null)
+  const [draftPrice, setDraftPrice] = useState('')
+  const [savingId, setSavingId] = useState(null)
+  const [priceErr, setPriceErr] = useState(null)
+  const canEditPrice = a.status !== 'cancelled' && a.paymentStatus !== 'paid'
+
   async function save() {
     setBusy(true)
     setError(null)
@@ -464,6 +470,24 @@ function Items({ a, onChange, setPanel }) {
       setBusy(false)
     }
   }
+  async function savePrice(it) {
+    const clean = String(draftPrice).trim()
+    if (clean === '' || !Number.isFinite(Number(clean)) || Number(clean) < 0) {
+      setPriceErr('Enter a valid price.')
+      return
+    }
+    setSavingId(it.id)
+    setPriceErr(null)
+    try {
+      const res = await api(`appointments/${a.id}/items/${it.id}`, { method: 'PATCH', body: { price: Number(clean) } })
+      onChange(res.appointment, `${it.name} price updated to ${peso(Number(clean))}`)
+      setEditingId(null)
+    } catch (err) {
+      setPriceErr(err.message || 'Could not update price.')
+    } finally {
+      setSavingId(null)
+    }
+  }
   async function remove(it) {
     const res = await api(`appointments/${a.id}/items/${it.id}`, { method: 'DELETE' })
     onChange(res.appointment, `${it.name} removed`)
@@ -476,16 +500,67 @@ function Items({ a, onChange, setPanel }) {
       </div>
       {a.items.length ? (
         <table className="table table-compact">
-          <thead><tr><th>Item</th><th className="num">Price</th><th><span className="sr-only">Remove</span></th></tr></thead>
+          <thead><tr><th>Item</th><th className="num">Price</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
-            {a.items.map((it) => (
-              <tr key={it.id} style={{ cursor: 'default' }}>
-                <td><strong>{it.name}</strong>
-                  <span className="cell-sub">{[it.detail, it.kind === 'product' ? `Product${it.qty !== 1 ? ` × ${it.qty}` : ''}` : it.qty !== 1 ? `× ${it.qty}` : null].filter(Boolean).join(' · ')}</span></td>
-                <td data-label="Price" className="num">{it.price != null ? peso(it.price * (it.qty || 1)) : '—'}</td>
-                <td className="row-action">{a.status !== 'cancelled' && <button type="button" className="icon-btn" onClick={() => remove(it)} aria-label={`Remove ${it.name}`} title="Remove"><Trash2 /></button>}</td>
-              </tr>
-            ))}
+            {a.items.map((it) => {
+              const isEditing = editingId === it.id
+              const qty = it.qty || 1
+              return (
+                <tr key={it.id} style={{ cursor: 'default' }}>
+                  <td><strong>{it.name}</strong>
+                    <span className="cell-sub">{[it.detail, it.kind === 'product' ? `Product${qty !== 1 ? ` × ${qty}` : ''}` : qty !== 1 ? `× ${qty}` : null].filter(Boolean).join(' · ')}</span></td>
+                  <td data-label="Price" className="num">
+                    {isEditing ? (
+                      <div className="stack" style={{ gap: 4, alignItems: 'flex-end' }}>
+                        <div className="inline-row" style={{ gap: 6, justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
+                          <span className="cell-sub" style={{ margin: 0 }}>₱</span>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            className="input"
+                            style={{ width: 92, textAlign: 'right', padding: '4px 8px' }}
+                            value={draftPrice}
+                            onChange={(e) => setDraftPrice(e.target.value.replace(/[^\d.]/g, ''))}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') { e.preventDefault(); savePrice(it) }
+                              if (e.key === 'Escape') { setEditingId(null); setPriceErr(null) }
+                            }}
+                            aria-label={`Price for ${it.name}`}
+                            disabled={savingId === it.id}
+                            autoFocus
+                          />
+                          <button type="button" className="btn btn-sm" onClick={() => savePrice(it)} disabled={savingId === it.id}>
+                            {savingId === it.id ? '…' : 'Save'}
+                          </button>
+                          <button type="button" className="btn btn-sm btn-quiet" onClick={() => { setEditingId(null); setPriceErr(null) }} disabled={savingId === it.id}>
+                            Cancel
+                          </button>
+                        </div>
+                        {qty > 1 && <span className="cell-sub">Unit price (× {qty} = {peso((Number(draftPrice) || 0) * qty)})</span>}
+                        {priceErr && <span className="field-error">{priceErr}</span>}
+                      </div>
+                    ) : (
+                      <span className="inline-row" style={{ gap: 4, justifyContent: 'flex-end' }}>
+                        <span>{it.price != null ? peso(it.price * qty) : '—'}</span>
+                        {canEditPrice && (
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            style={{ width: 28, height: 28 }}
+                            onClick={() => { setEditingId(it.id); setDraftPrice(it.price != null ? String(it.price) : ''); setPriceErr(null) }}
+                            aria-label={`Edit price for ${it.name}`}
+                            title="Edit price"
+                          >
+                            <Pencil size={14} />
+                          </button>
+                        )}
+                      </span>
+                    )}
+                  </td>
+                  <td className="row-action">{a.status !== 'cancelled' && <button type="button" className="icon-btn" onClick={() => remove(it)} aria-label={`Remove ${it.name}`} title="Remove"><Trash2 /></button>}</td>
+                </tr>
+              )
+            })}
           </tbody>
           <tfoot><tr className="no-hover"><td><strong>Total</strong></td><td className="num" data-label="Total"><strong>{peso(a.due)}</strong></td><td /></tr></tfoot>
         </table>
