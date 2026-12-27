@@ -11,7 +11,7 @@ import { syncVisitRecord, visitRecordId } from '../../../lib/visitRecord.js'
 export async function loadFull(env, id) {
   const appt = await loadAppointment(env, id)
   if (!appt) return null
-  const [pet, items, staff, notes, events, from, to, tag, later, payments, reviewSent] = await env.DB.batch([
+  const [pet, items, staff, notes, events, from, to, tag, later, payments, reviewSent, itemAudit] = await env.DB.batch([
     env.DB.prepare('SELECT * FROM pets WHERE id = ?').bind(appt.pet.id),
     env.DB.prepare('SELECT * FROM appointment_items WHERE appointment_id = ? AND deleted_at IS NULL ORDER BY id').bind(id),
     env.DB.prepare(`SELECT s.id, s.first_name, s.last_name, s.title, s.role FROM appointment_staff x JOIN staff s ON s.id = x.staff_id
@@ -25,14 +25,31 @@ export async function loadFull(env, id) {
       AND status NOT IN ('cancelled', 'no_show') ORDER BY day, time LIMIT 1`).bind(appt.pet.id, id, appt.day),
     env.DB.prepare('SELECT * FROM payments WHERE appointment_id = ? ORDER BY id').bind(id),
     env.DB.prepare("SELECT created_at FROM message_log WHERE template_key = 'google_review' AND owner_id = ? AND status = 'sent' ORDER BY created_at DESC LIMIT 1").bind(appt.owner.id),
+    env.DB.prepare(`SELECT a.id, a.at, a.actor, a.action, a.detail,
+        (SELECT TRIM(COALESCE(s.first_name, '') || ' ' || COALESCE(s.last_name, '')) FROM staff s WHERE lower(s.email) = lower(a.actor) LIMIT 1) AS staff_name
+      FROM audit_log a
+      WHERE a.entity = 'appointment' AND a.entity_id = ? AND a.action IN ('add_item', 'edit_item_price', 'remove_item')
+      ORDER BY a.id DESC LIMIT 50`).bind(String(id)),
   ])
   const link = (r) => r ? { id: r.id, no: apptNo(r), day: r.day, time: r.time, status: r.status } : null
   const history = events.results.map((e) => ({ at: e.at, from: e.from_status, to: e.to_status, via: e.via, actor: e.actor }))
+  const itemHistory = itemAudit.results.map((r) => {
+    let d = {}
+    try { d = r.detail ? JSON.parse(r.detail) : {} } catch { d = {} }
+    return {
+      id: r.id,
+      at: r.at,
+      by: d.by || (r.staff_name && r.staff_name.trim()) || r.actor,
+      action: r.action,
+      detail: d,
+    }
+  })
   return {
     ...appt,
     reviewSentAt: reviewSent.results[0]?.created_at || null,
     pet: { ...appt.pet, ...petOut(pet.results[0]), tag: tag.results[0]?.uid || null },
     items: items.results.map((i) => ({ id: i.id, serviceId: i.service_id, variationId: i.variation_id, productId: i.product_id, name: i.name, detail: i.detail, kind: i.kind, qty: i.qty, price: i.price_cents == null ? null : i.price_cents / 100 })),
+    itemHistory,
     due: items.results.reduce((n, i) => n + (i.price_cents || 0) * (i.qty || 1), 0) / 100,
     payments: payments.results.map((p) => ({ id: p.id, at: p.at, due: p.due_cents / 100, amount: p.amount_cents / 100, method: p.method, reference: p.reference, note: p.note,
       by: p.staff_name, voidedAt: p.voided_at, voidedBy: p.voided_by, voidReason: p.void_reason })),

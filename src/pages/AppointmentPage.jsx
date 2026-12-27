@@ -454,7 +454,9 @@ function Items({ a, onChange, setPanel }) {
   const [draftPrice, setDraftPrice] = useState('')
   const [savingId, setSavingId] = useState(null)
   const [priceErr, setPriceErr] = useState(null)
+  const [showHistory, setShowHistory] = useState(false)
   const canEditPrice = a.status !== 'cancelled' && a.paymentStatus !== 'paid'
+  const itemHistory = a.itemHistory || []
 
   async function save() {
     setBusy(true)
@@ -566,6 +568,39 @@ function Items({ a, onChange, setPanel }) {
         </table>
       ) : <p className="card-pad muted" style={{ margin: 0 }}>No services yet. Add what was done during the visit.</p>}
       <PaymentLine a={a} setPanel={setPanel} />
+      {itemHistory.length > 0 && (
+        <div className="card-pad" style={{ paddingTop: 0 }}>
+          <button type="button" className="text-btn entry-log-btn" onClick={() => setShowHistory((s) => !s)} aria-expanded={showHistory}>
+            <History size={13} aria-hidden /> Line Item History ({itemHistory.length})
+          </button>
+          {showHistory && (
+            <ul className="entry-changelog" aria-label="Line item edit history">
+              {itemHistory.map((h) => {
+                const d = h.detail || {}
+                const label = [d.name, d.detail].filter(Boolean).join(' · ')
+                const stamp = `${prettyDay(new Date(Date.parse(h.at) + 8 * 3600e3).toISOString().slice(0, 10))} ${clockTime(h.at)}`
+                return (
+                  <li key={h.id}>
+                    <strong>{h.by}</strong>{' '}
+                    {h.action === 'edit_item_price' ? (
+                      <>
+                        · changed <strong>{label || 'item'}</strong> price:{' '}
+                        <span style={{ color: 'var(--muted)', textDecoration: 'line-through' }}>{d.oldPrice != null ? peso(d.oldPrice) : '—'}</span>{' '}
+                        → <strong>{d.newPrice != null ? peso(d.newPrice) : '—'}</strong>
+                      </>
+                    ) : h.action === 'remove_item' ? (
+                      <>· removed <strong>{label || 'item'}</strong>{d.price != null ? ` (${peso(d.price)})` : ''}</>
+                    ) : (
+                      <>· added <strong>{Array.isArray(d.items) ? d.items.join(', ') : (label || 'items')}</strong></>
+                    )}
+                    <span className="cell-sub"> · {stamp}</span>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
+      )}
       {adding && (
         <Panel dirty={picked.length > 0} discardTitle="Discard the items you picked?" title="Add Services & Products" intro={`${a.pet.name} · ${prettyDay(a.day)}`} onClose={() => setAdding(false)} busy={busy}
           footer={<><button type="button" className="btn btn-quiet" onClick={() => setAdding(false)} disabled={busy}>Cancel</button>

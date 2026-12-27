@@ -22,6 +22,7 @@ export async function onRequestPatch({ request, env, params, data }) {
   const cents = Math.round(price * 100)
   await env.DB.prepare('UPDATE appointment_items SET price_cents = ? WHERE id = ?').bind(cents, item.id).run()
   await audit(env, data.staff.email, 'edit_item_price', 'appointment', id, {
+    by: data.staff.name,
     itemId: item.id,
     name: item.name,
     detail: item.detail,
@@ -37,6 +38,11 @@ export async function onRequestDelete({ env, params, data }) {
   if (!item) return fail(404, 'This item was not found.')
   await env.DB.prepare('UPDATE appointment_items SET deleted_at = ?, deleted_by = ? WHERE id = ?').bind(new Date().toISOString(), data.staff.email, item.id).run()
   await syncVisit(env, id, data.staff) // only changes stock on a visit already paid and checked out
-  await audit(env, data.staff.email, 'remove_item', 'appointment', id, { name: item.name, detail: item.detail })
+  await audit(env, data.staff.email, 'remove_item', 'appointment', id, {
+    by: data.staff.name,
+    name: item.name,
+    detail: item.detail,
+    price: item.price_cents == null ? null : item.price_cents / 100,
+  })
   return json({ appointment: await loadFull(env, id) })
 }

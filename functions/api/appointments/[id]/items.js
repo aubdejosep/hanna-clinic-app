@@ -16,6 +16,6 @@ export async function onRequestPost({ request, env, params, data }) {
   if (!rows.length) return fail(400, 'Choose a service, or type the item’s name.')
   await env.DB.batch(insertItems(env, id, rows, data.staff.name))
   await syncVisit(env, id, data.staff) // only changes stock on a visit already paid and checked out
-  await audit(env, data.staff.email, 'add_item', 'appointment', id, { items: rows.map((r) => [r.name, r.detail].filter(Boolean).join(' · ')) })
+  await audit(env, data.staff.email, 'add_item', 'appointment', id, { by: data.staff.name, items: rows.map((r) => [r.name, r.detail].filter(Boolean).join(' · ')) })
   return json({ appointment: await loadFull(env, id) }, 201)
 }
