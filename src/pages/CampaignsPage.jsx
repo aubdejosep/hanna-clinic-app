@@ -13,6 +13,7 @@ import { Empty, ErrorNote, PageHead, PawLoader, useToast } from '../components/u
 import { api } from '../lib/api.js'
 import { canManage, useStaff } from '../lib/staff.js'
 import { fillIn, niceName, petList, smsInfo, smsSafe } from '../../lib/messages.js'
+import ReferralsPanel from '../components/ReferralsPanel.jsx'
 
 const fmtPeso = (n) => `₱${Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
 const fmtDate = (iso) => {
@@ -764,6 +765,7 @@ export default function CampaignsPage() {
   const [error, setError] = useState(null)
   const [builder, setBuilder] = useState(null) // null | { initialTemplate }
   const [expandedId, setExpandedId] = useState(null)
+  const [mainTab, setMainTab] = useState('blasts') // 'blasts' | 'referrals'
 
   function load() {
     setError(null)
@@ -778,8 +780,8 @@ export default function CampaignsPage() {
     <PageHead
       crumbs={[{ label: 'Clinic' }, { label: 'Campaigns' }]}
       title="Campaigns"
-      intro="Targeted SMS and email blasts with 14-day fatigue guards, deceased-pet protection, and last-touch conversion tracking."
-      action={!builder && data ? (
+      intro="Targeted SMS & email blasts and automated Refer a Fur-Parent SMS referral tracking."
+      action={!builder && data && mainTab === 'blasts' ? (
         <button type="button" className="btn" onClick={() => setBuilder({ initialTemplate: null })}>
           <Plus aria-hidden /> New Campaign
         </button>
@@ -810,6 +812,19 @@ export default function CampaignsPage() {
     <>
       {head}
 
+      <div className="inline-row" style={{ gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
+        <button type="button" className={`btn btn-sm ${mainTab === 'blasts' ? '' : 'btn-quiet'}`} onClick={() => setMainTab('blasts')}>
+          <Megaphone size={15} aria-hidden /> SMS &amp; Email Blasts
+        </button>
+        <button type="button" className={`btn btn-sm ${mainTab === 'referrals' ? '' : 'btn-quiet'}`} onClick={() => setMainTab('referrals')}>
+          <Sparkles size={15} aria-hidden /> Refer a Fur-Parent (SMS)
+        </button>
+      </div>
+
+      {mainTab === 'referrals' ? (
+        <ReferralsPanel />
+      ) : (
+        <>
       {/* Top 4 KPI Cards */}
       <div className="stat-grid sms-stats">
         <div className="card stat">
@@ -891,6 +906,8 @@ export default function CampaignsPage() {
           </div>
         )}
       </section>
+        </>
+      )}
     </>
   )
 }
