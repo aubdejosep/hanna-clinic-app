@@ -1,7 +1,7 @@
 // The User Guide's guides (pages/UserGuidePage.jsx) and the search over them (the search box beside the bell shows
 // matching guide steps as "Guides"). Screenshots: public/guide/*.webp, from a demo copy with made-up clients only.
 // A guide: {id, title, icon, intro, steps: [{title, kw (search words), text, img?, alt?, key?}], tips}.
-import { ClipboardList, PawPrint, ReceiptText, Tag, UserPlus } from 'lucide-react'
+import { ClipboardList, Gift, PawPrint, ReceiptText, Tag, UserPlus } from 'lucide-react'
 
 export const stepId = (s) => s.key || s.img
 
@@ -114,6 +114,30 @@ export const GUIDES = [
       <><b>Wed–Sun rule for Groom + Protect:</b> On Mondays and Tuesdays, the Groom + Protect button is disabled automatically with “Wed–Sun visits only.”</>,
       <><b>Changed the items after tapping a promo?</b> If you add or remove an item in Take Payment, the discount and note update automatically so the total never goes out of sync.</>,
       <><b>Automatic end date:</b> The December Promos box hides automatically after December 31, 2026.</>,
+    ],
+  },
+  {
+    id: 'referrals', title: 'Refer a Fur-Parent: Logging Referrals, SMS Codes & Rewards', icon: Gift,
+    intro: 'How to log a referral, text a HANNA-XXXX code to the referred friend, unlock and text the referrer’s reward after a paid visit, and record perks cleanly on receipts.',
+    steps: [
+      { title: 'Open Refer a Fur-Parent', key: 'ref-open', kw: 'referral refer a fur parent campaigns tab sms code tracker clinic operations',
+        text: <>Go to <b>Clinic Operations ▸ Campaigns</b> and tap the <b>Refer a Fur-Parent (SMS)</b> tab at the top. (Note: <b>Campaigns</b> is for owners and admins — if front desk receives a referral from a client, note both names and mobile numbers so an owner or admin can log it right away.)</> },
+      { title: 'Log a new referral & send the friend’s code SMS', key: 'ref-create', kw: 'log new referral create send code sms hanna-xxxx semaphore referrer referred friend mobile',
+        text: <>Under <b>Log New Referral &amp; Send Code SMS</b>, enter the <b>Referrer Name</b> and <b>Referrer Mobile</b> (existing or non-client), plus the <b>Referred Friend’s Name</b> and <b>Mobile</b> (new client). Leave <b>Immediately send referral code SMS to friend via Semaphore</b> ticked and tap <b>Create &amp; Send Code SMS</b>. The app generates a unique <b>HANNA-XXXX</b> code and texts the friend their perk instructions automatically.</> },
+      { title: 'When the referred friend visits with their HANNA-XXXX code', key: 'ref-friend-visit', kw: 'referred friend arrives hanna code new friend perk 15% off full grooming nail trim ear cleaning paid visit',
+        text: <>First check the <b>Masterlist</b> to confirm the friend is a brand-new client. Check them in as usual. When billing their <b>paid visit</b> (in <b>Take Payment</b> or <b>Receipts</b>), add the ₱0 tracking item <b>Refer a Fur-Parent: New Friend Perk</b> under <b>2027 Promos &amp; Rewards</b> and pick the variation they chose: <b>15% Off First Full Grooming (Referral)</b> or <b>Free Nail Trim + Ear Cleaning w/ Paid Vet Service</b> (this is on top of our standard free 1st check-up).</> },
+      { title: 'Complete the visit & SMS the referrer’s reward', key: 'ref-complete', kw: 'complete sms referrer unlock reward 3rd referral milestone free full grooming deworming nail ear',
+        text: <>Once the referred friend finishes a <b>paid visit</b>, find their code or name in the <b>Refer a Fur-Parent Tracker</b> and tap <b>Complete &amp; SMS Referrer</b>. Status changes to <b>Visit Completed</b> and the app automatically texts the referrer that their reward is ready (<b>Free Deworming</b> or <b>Free Nail Trim + Ear Cleaning</b>). Every <b>3rd completed referral</b> for the same referrer mobile is detected automatically and texts them their <b>FREE Full Grooming</b> milestone!</> },
+      { title: 'When the referrer claims their reward', key: 'ref-claim', kw: 'mark reward claimed referrer reward free deworming free nail trim ear cleaning 3rd referral free full grooming large 50% off',
+        text: <>When the referrer comes in to use their perk, add <b>Refer a Fur-Parent: Referrer Reward</b> (₱0, under <b>2027 Promos &amp; Rewards</b>) to their visit or receipt and choose the matching variation: <b>Free Deworming</b>, <b>Free Nail Trim + Ear Cleaning</b>, <b>3rd Referral Milestone: Free Full Grooming (Small-Med)</b>, or <b>3rd Referral Milestone: 50% Off Full Grooming (Large)</b>. Then return to the tracker and tap <b>Mark Reward Claimed</b>.</> },
+      { title: 'Resending a code or reward SMS', key: 'ref-resend', kw: 'resend code resend reward sms failed not received sms logs',
+        text: <>Check the <b>SMS Logs</b> column on any row to see whether the friend’s code SMS and the referrer’s reward SMS were delivered. If a client deleted the text or didn’t receive it, tap <b>Resend Code</b> (on a Pending row) or <b>Resend Reward SMS</b> (on a Visit Completed row).</> },
+    ],
+    tips: [
+      <><b>Paid visit required:</b> Only brand-new <b>paying</b> clients count as a completed referral. A free 1st check-up alone (₱0 paid) does not unlock the referrer’s reward yet — wait until they complete a paid service before tapping <b>Complete &amp; SMS Referrer</b>.</>,
+      <><b>Keep the referrer’s mobile consistent:</b> The app counts a referrer’s 1st, 2nd, and <b>3rd referral (Free Full Grooming)</b> milestone by their mobile number, so always use the same number for repeat referrers.</>,
+      <><b>Non-clients can refer too:</b> Even someone who isn’t in the Masterlist yet can refer a paying friend and claim their perk when they bring their own pet in.</>,
+      <><b>Always use the dedicated ₱0 promo items:</b> Picking <b>Refer a Fur-Parent: New Friend Perk</b> and <b>Refer a Fur-Parent: Referrer Reward</b> under <b>2027 Promos &amp; Rewards</b> keeps regular service prices untouched and makes promo redemptions easy to count in Reports.</>,
     ],
   },
 ]
