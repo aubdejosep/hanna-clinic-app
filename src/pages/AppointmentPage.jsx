@@ -9,7 +9,7 @@ import { appointmentsChanged, useAppointmentsChanged } from '../components/TagCh
 import { api } from '../lib/api.js'
 import { useApi } from '../lib/useApi.js'
 import { age, prettyDay, SEX_LABEL, SPECIES_LABEL } from '../lib/format.js'
-import { ACTIONS, STATUS, addDays, clockTime, longDay, prettyTime } from '../lib/appointments.js'
+import { ACTIONS, STATUS, addDays, clockTime, closedOn, longDay, prettyTime, timeSlots } from '../lib/appointments.js'
 import { canManage, ROLE_LABEL, useStaff } from '../lib/staff.js'
 import { BalanceCallout } from '../components/Balances.jsx'
 import { useVisitMedical } from '../components/VisitRecord.jsx'
@@ -128,21 +128,33 @@ const FU_PRESETS = [
   [7, '7d'], [14, '14d'], [30, '30d'], [60, '60d'], [90, '90d'], [365, '1 year'],
 ]
 
-// Needs a Follow-Up: unlimited follow-ups per visit (e.g. separate timelines for Deworming and Vaccine),
-// each with its own due date (fixed days or calendar picker), notes, and individual booking link.
+// Needs a Follow-Up: unlimited follow-ups per visit (e.g. separate timelines for Deworming and Vaccine).
+// Picking a date + time + notes immediately books the follow-up on the calendar in one step.
 function FollowUp({ a, onChange, onBookFollowUp }) {
   const list = a.followUps || []
-  const [form, setForm] = useState(null) // null | { id: null | number, days: number, dueDay: string, reason: string }
+  const [form, setForm] = useState(null) // null | { id: null | number, days: number, dueDay: string, time: string, reason: string }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  const clinic = useApi(form ? 'clinic' : null).data?.clinic
+
+  const slots = form?.dueDay ? timeSlots(form.dueDay, clinic?.hours, clinic?.closedDates) : []
+  const closure = form?.dueDay ? closedOn(form.dueDay, clinic?.closedDates) : null
+
+  useEffect(() => {
+    if (!form || !form.dueDay || !slots.length) return
+    if (form.time && slots.includes(form.time)) return
+    const prefer = form.time || a.time || ''
+    const nextTime = (prefer && slots.includes(prefer)) ? prefer : (prefer && slots.find((x) => x >= prefer)) || slots[0]
+    if (nextTime && nextTime !== form.time) setForm((f) => (f ? { ...f, time: nextTime } : f))
+  }, [form?.dueDay, slots.length]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const openAdd = () => {
     setError(null)
-    setForm({ id: null, days: 14, dueDay: addDays(a.day, 14), reason: '' })
+    setForm({ id: null, days: 14, dueDay: addDays(a.day, 14), time: a.time || '', reason: '' })
   }
   const openEdit = (fu) => {
     setError(null)
-    setForm({ id: fu.id, days: fu.days, dueDay: fu.dueDay || addDays(a.day, fu.days), reason: fu.reason || '' })
+    setForm({ id: fu.id, days: fu.days, dueDay: fu.dueDay || addDays(a.day, fu.days), time: fu.booked?.time || a.time || '', reason: fu.reason || '' })
   }
   const pickDays = (n) => setForm((f) => (f ? { ...f, days: n, dueDay: addDays(a.day, n) } : f))
   const pickDate = (val) => {
@@ -156,10 +168,11 @@ function FollowUp({ a, onChange, onBookFollowUp }) {
     setBusy(true)
     setError(null)
     try {
+      const payload = { dueDay: form.dueDay, days: form.days, time: form.time || undefined, reason: form.reason }
       const res = form.id && form.id !== 'legacy'
-        ? await api(`appointments/${a.id}/follow-ups/${form.id}`, { method: 'PATCH', body: { dueDay: form.dueDay, days: form.days, reason: form.reason } })
-        : await api(`appointments/${a.id}/follow-ups`, { method: 'POST', body: { dueDay: form.dueDay, days: form.days, reason: form.reason } })
-      onChange(res.appointment, form.id ? 'Follow-up updated' : `Follow-up added for ${prettyDay(form.dueDay)}`)
+        ? await api(`appointments/${a.id}/follow-ups/${form.id}`, { method: 'PATCH', body: payload })
+        : await api(`appointments/${a.id}/follow-ups`, { method: 'POST', body: payload })
+      onChange(res.appointment, form.id ? 'Follow-up updated' : `Follow-up booked for ${prettyDay(form.dueDay)}${form.time ? `, ${prettyTime(form.time)}` : ''}`)
       setForm(null)
     } catch (err) {
       setError(err)
@@ -202,7 +215,8 @@ function FollowUp({ a, onChange, onBookFollowUp }) {
               <div className="fu-item-top">
                 <p style={{ margin: 0 }}>
                   {list.length > 1 && <span className="badge badge-soft" style={{ marginRight: 6 }}>#{idx + 1}</span>}
-                  <strong>{prettyDay(fu.dueDay)}</strong>{' '}
+                  <strong>{prettyDay(fu.dueDay)}</strong>
+                  {fu.booked?.time && <> · <strong>{prettyTime(fu.booked.time)}</strong></>}{' '}
                   <span className="cell-sub" style={{ display: 'inline' }}>(in {fu.days} day{fu.days === 1 ? '' : 's'})</span>
                 </p>
                 {fu.reason && <p className="fu-reason">{fu.reason}</p>}
@@ -210,11 +224,11 @@ function FollowUp({ a, onChange, onBookFollowUp }) {
               <div className="inline-row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                 {fu.booked ? (
                   <Link className="chip" to={`/appointments/${fu.booked.id}`}>
-                    <CalendarDays aria-hidden /> Booked for {prettyDay(fu.booked.day)}
+                    <CalendarDays aria-hidden /> Booked · #{fu.booked.no}
                   </Link>
                 ) : (
-                  <button type="button" className="btn btn-sm" onClick={() => onBookFollowUp(fu)} disabled={busy}>
-                    <CalendarClock aria-hidden /> Book Follow-Up
+                  <button type="button" className="text-btn" onClick={() => onBookFollowUp(fu)} disabled={busy}>
+                    <CalendarClock size={14} aria-hidden /> Book on Calendar
                   </button>
                 )}
                 {fu.id !== 'legacy' && (
@@ -229,7 +243,7 @@ function FollowUp({ a, onChange, onBookFollowUp }) {
 
       {form ? (
         <div className="fu-form stack" style={{ gap: 8 }}>
-          <span className="cell-sub" style={{ margin: 0 }}>{form.id ? 'Edit follow-up' : 'New follow-up'} · pick fixed days or choose a date</span>
+          <span className="cell-sub" style={{ margin: 0 }}>{form.id ? 'Edit follow-up' : 'New follow-up'} · pick fixed days or choose a date &amp; time</span>
           <div className="fu-presets" role="group" aria-label="Quick follow-up days">
             {FU_PRESETS.map(([d, label]) => (
               <button
@@ -257,12 +271,22 @@ function FollowUp({ a, onChange, onBookFollowUp }) {
               onChange={(e) => pickDate(e.target.value)}
               disabled={busy}
             />
-            {form.dueDay && form.days >= 1 && (
-              <span className="cell-sub" style={{ display: 'inline' }}>
-                {prettyDay(form.dueDay)} (in {form.days} day{form.days === 1 ? '' : 's'})
-              </span>
-            )}
+            <label className="sr-only" htmlFor="fu-time">Follow-up time</label>
+            <select
+              id="fu-time"
+              className="select"
+              style={{ width: 'auto' }}
+              value={form.time}
+              onChange={(e) => setForm((f) => (f ? { ...f, time: e.target.value } : f))}
+              disabled={busy || !slots.length}
+            >
+              <option value="">{slots.length ? 'Choose time' : 'Clinic closed'}</option>
+              {slots.map((t) => <option key={t} value={t}>{prettyTime(t)}</option>)}
+            </select>
           </div>
+          {form.dueDay && !slots.length && clinic && (
+            <span className="field-error">The clinic is closed on {prettyDay(form.dueDay)}{closure?.reason ? ` (${closure.reason})` : ''}. Pick another date.</span>
+          )}
           <input
             className="input"
             value={form.reason}
@@ -274,8 +298,8 @@ function FollowUp({ a, onChange, onBookFollowUp }) {
           />
           {error && <span className="field-error">{error.message}</span>}
           <div className="inline-row">
-            <button type="button" className="btn btn-sm" onClick={save} disabled={busy || !form.dueDay}>
-              {busy ? 'Saving…' : form.id ? 'Save Changes' : 'Add Follow-Up'}
+            <button type="button" className="btn btn-sm" onClick={save} disabled={busy || !form.dueDay || !form.time}>
+              {busy ? 'Booking…' : form.id ? 'Save Changes' : 'Add & Book Follow-Up'}
             </button>
             <button type="button" className="btn btn-sm btn-quiet" onClick={() => { setForm(null); setError(null) }} disabled={busy}>Cancel</button>
           </div>
