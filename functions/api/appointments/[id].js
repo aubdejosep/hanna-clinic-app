@@ -7,29 +7,33 @@ import { json, fail, readJson, clean, cleanMultiline, isoDay, audit } from '../.
 import { petOut } from '../../../lib/clients.js'
 import { loadAppointment, apptNo, NEXT, fillBlankItems, undoTarget } from '../../../lib/appointments.js'
 import { syncVisitRecord, visitRecordId } from '../../../lib/visitRecord.js'
+import { addDaysIso, loadFollowUps } from '../../../lib/followUps.js'
 
 export async function loadFull(env, id) {
   const appt = await loadAppointment(env, id)
   if (!appt) return null
-  const [pet, items, staff, notes, events, from, to, tag, later, payments, reviewSent, itemAudit] = await env.DB.batch([
-    env.DB.prepare('SELECT * FROM pets WHERE id = ?').bind(appt.pet.id),
-    env.DB.prepare('SELECT * FROM appointment_items WHERE appointment_id = ? AND deleted_at IS NULL ORDER BY id').bind(id),
-    env.DB.prepare(`SELECT s.id, s.first_name, s.last_name, s.title, s.role FROM appointment_staff x JOIN staff s ON s.id = x.staff_id
-      WHERE x.appointment_id = ? ORDER BY s.first_name`).bind(id),
-    env.DB.prepare('SELECT * FROM appointment_notes WHERE appointment_id = ? AND deleted_at IS NULL ORDER BY created_at DESC').bind(id),
-    env.DB.prepare('SELECT * FROM appointment_events WHERE appointment_id = ? ORDER BY at, id').bind(id),
-    env.DB.prepare('SELECT id, day, time, status FROM appointments WHERE id = (SELECT rescheduled_from FROM appointments WHERE id = ?)').bind(id),
-    env.DB.prepare('SELECT id, day, time, status FROM appointments WHERE rescheduled_from = ? AND deleted_at IS NULL').bind(id),
-    env.DB.prepare('SELECT uid FROM pet_tags WHERE pet_id = ? AND retired_at IS NULL LIMIT 1').bind(appt.pet.id),
-    env.DB.prepare(`SELECT id, day, time, status FROM appointments WHERE pet_id = ? AND id <> ? AND day > ? AND deleted_at IS NULL
-      AND status NOT IN ('cancelled', 'no_show') ORDER BY day, time LIMIT 1`).bind(appt.pet.id, id, appt.day),
-    env.DB.prepare('SELECT * FROM payments WHERE appointment_id = ? ORDER BY id').bind(id),
-    env.DB.prepare("SELECT created_at FROM message_log WHERE template_key = 'google_review' AND owner_id = ? AND status = 'sent' ORDER BY created_at DESC LIMIT 1").bind(appt.owner.id),
-    env.DB.prepare(`SELECT a.id, a.at, a.actor, a.action, a.detail,
-        (SELECT TRIM(COALESCE(s.first_name, '') || ' ' || COALESCE(s.last_name, '')) FROM staff s WHERE lower(s.email) = lower(a.actor) LIMIT 1) AS staff_name
-      FROM audit_log a
-      WHERE a.entity = 'appointment' AND a.entity_id = ? AND a.action IN ('add_item', 'edit_item_price', 'remove_item')
-      ORDER BY a.id DESC LIMIT 50`).bind(String(id)),
+  const [[pet, items, staff, notes, events, from, to, tag, later, payments, reviewSent, itemAudit], fu] = await Promise.all([
+    env.DB.batch([
+      env.DB.prepare('SELECT * FROM pets WHERE id = ?').bind(appt.pet.id),
+      env.DB.prepare('SELECT * FROM appointment_items WHERE appointment_id = ? AND deleted_at IS NULL ORDER BY id').bind(id),
+      env.DB.prepare(`SELECT s.id, s.first_name, s.last_name, s.title, s.role FROM appointment_staff x JOIN staff s ON s.id = x.staff_id
+        WHERE x.appointment_id = ? ORDER BY s.first_name`).bind(id),
+      env.DB.prepare('SELECT * FROM appointment_notes WHERE appointment_id = ? AND deleted_at IS NULL ORDER BY created_at DESC').bind(id),
+      env.DB.prepare('SELECT * FROM appointment_events WHERE appointment_id = ? ORDER BY at, id').bind(id),
+      env.DB.prepare('SELECT id, day, time, status FROM appointments WHERE id = (SELECT rescheduled_from FROM appointments WHERE id = ?)').bind(id),
+      env.DB.prepare('SELECT id, day, time, status FROM appointments WHERE rescheduled_from = ? AND deleted_at IS NULL').bind(id),
+      env.DB.prepare('SELECT uid FROM pet_tags WHERE pet_id = ? AND retired_at IS NULL LIMIT 1').bind(appt.pet.id),
+      env.DB.prepare(`SELECT id, day, time, status FROM appointments WHERE pet_id = ? AND id <> ? AND day > ? AND deleted_at IS NULL
+        AND status NOT IN ('cancelled', 'no_show') ORDER BY day, time LIMIT 1`).bind(appt.pet.id, id, appt.day),
+      env.DB.prepare('SELECT * FROM payments WHERE appointment_id = ? ORDER BY id').bind(id),
+      env.DB.prepare("SELECT created_at FROM message_log WHERE template_key = 'google_review' AND owner_id = ? AND status = 'sent' ORDER BY created_at DESC LIMIT 1").bind(appt.owner.id),
+      env.DB.prepare(`SELECT a.id, a.at, a.actor, a.action, a.detail,
+          (SELECT TRIM(COALESCE(s.first_name, '') || ' ' || COALESCE(s.last_name, '')) FROM staff s WHERE lower(s.email) = lower(a.actor) LIMIT 1) AS staff_name
+        FROM audit_log a
+        WHERE a.entity = 'appointment' AND a.entity_id = ? AND a.action IN ('add_item', 'edit_item_price', 'remove_item')
+        ORDER BY a.id DESC LIMIT 50`).bind(String(id)),
+    ]),
+    loadFollowUps(env, id),
   ])
   const link = (r) => r ? { id: r.id, no: apptNo(r), day: r.day, time: r.time, status: r.status } : null
   const history = events.results.map((e) => ({ at: e.at, from: e.from_status, to: e.to_status, via: e.via, actor: e.actor }))
@@ -44,12 +48,17 @@ export async function loadFull(env, id) {
       detail: d,
     }
   })
+  const laterBooking = link(later.results[0])
+  const followUps = fu.migrated
+    ? fu.rows
+    : (appt.followUpDays ? [{ id: 'legacy', days: appt.followUpDays, dueDay: addDaysIso(appt.day, appt.followUpDays), reason: appt.followUpReason, by: appt.followUpBy, booked: laterBooking }] : [])
   return {
     ...appt,
     reviewSentAt: reviewSent.results[0]?.created_at || null,
     pet: { ...appt.pet, ...petOut(pet.results[0]), tag: tag.results[0]?.uid || null },
     items: items.results.map((i) => ({ id: i.id, serviceId: i.service_id, variationId: i.variation_id, productId: i.product_id, name: i.name, detail: i.detail, kind: i.kind, qty: i.qty, price: i.price_cents == null ? null : i.price_cents / 100 })),
     itemHistory,
+    followUps,
     due: items.results.reduce((n, i) => n + (i.price_cents || 0) * (i.qty || 1), 0) / 100,
     payments: payments.results.map((p) => ({ id: p.id, at: p.at, due: p.due_cents / 100, amount: p.amount_cents / 100, method: p.method, reference: p.reference, note: p.note,
       by: p.staff_name, voidedAt: p.voided_at, voidedBy: p.voided_by, voidReason: p.void_reason })),
@@ -60,7 +69,7 @@ export async function loadFull(env, id) {
     next: NEXT[appt.status] || [],
     from: link(from.results[0]),
     to: link(to.results[0]),
-    laterBooking: link(later.results[0]),
+    laterBooking,
   }
 }
 
@@ -118,7 +127,7 @@ export async function onRequestPatch({ request, env, params, data }) {
   }
   if ('followUpDays' in body) {
     const days = body.followUpDays === null || body.followUpDays === '' ? null : Math.round(Number(body.followUpDays))
-    if (days !== null && !(days >= 1 && days <= 365)) return fail(400, 'Choose in how many days, from 1 to 365.', { errors: { followUpDays: 'Choose 1 to 365 days.' } })
+    if (days !== null && !(days >= 1 && days <= 730)) return fail(400, 'Choose in how many days, from 1 to 730.', { errors: { followUpDays: 'Choose 1 to 730 days.' } })
     stmts.push(env.DB.prepare('UPDATE appointments SET follow_up_days = ?, follow_up_reason = ?, follow_up_by = ?, updated_at = ? WHERE id = ?')
       .bind(days, days === null ? null : clean(body.followUpReason, 200) || null, days === null ? null : data.staff.name, now, id))
     fields.push('follow_up')
@@ -128,6 +137,10 @@ export async function onRequestPatch({ request, env, params, data }) {
     return fail(400, 'Nothing to change.')
   }
   await env.DB.batch(stmts)
+  if (dayChanged) {
+    await env.DB.prepare("UPDATE appointment_follow_ups SET due_day = date(?, '+' || days || ' days'), updated_at = ? WHERE appointment_id = ? AND booked_appointment_id IS NULL AND deleted_at IS NULL")
+      .bind(dayChanged.to, now, id).run().catch(() => {})
+  }
   if (fields.includes('weight') || fields.includes('follow_up')) await syncVisitRecord(env, id, data.staff) // the visit record shows them
   await audit(env, data.staff.email, 'update', 'appointment', id, { fields, ...(dayChanged ? { dayFrom: dayChanged.from, dayTo: dayChanged.to, by: data.staff.name } : {}) })
   return json({ appointment: await loadFull(env, id) })

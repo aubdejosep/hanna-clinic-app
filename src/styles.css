@@ -2418,6 +2418,24 @@ td .sms-ref { display: block; white-space: nowrap; font-variant-numeric: tabular
 .entry-changelog li { line-height: 1.4; }
 .entry-changelog .cell-sub { display: inline; }
 
+/* Multiple follow-ups per appointment */
+.fu-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.fu-item {
+  padding: 10px 12px; border-radius: var(--radius-field);
+  background: var(--surface-alt); border: 1px solid var(--border);
+  display: grid; gap: 8px;
+}
+.fu-item-top { display: grid; gap: 3px; }
+.fu-reason { margin: 0; font-size: var(--fs-small); color: var(--text); }
+.fu-form {
+  padding: 12px; border-radius: var(--radius-field);
+  background: var(--surface-alt); border: 1px solid var(--border);
+}
+.fu-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.fu-presets .chip-btn.is-active {
+  background: var(--accent); color: #fff; border-color: var(--accent);
+}
+
 /* Clinic Operations ▸ Campaigns */
 .camp-templates { display: flex; flex-wrap: wrap; gap: 8px; }
 .camp-list { display: grid; }

@@ -146,6 +146,10 @@ export async function onRequestPost({ request, env, data }) {
     ...insertItems(env, appt.id, items, me.name),
     ...staffIds.map((s) => env.DB.prepare('INSERT OR IGNORE INTO appointment_staff (appointment_id, staff_id) SELECT ?, id FROM staff WHERE id = ?').bind(appt.id, s)),
   ])
+  if (Number(body.followUpOf) && Number(body.followUpItemId)) {
+    await env.DB.prepare('UPDATE appointment_follow_ups SET booked_appointment_id = ?, updated_at = ? WHERE id = ? AND appointment_id = ? AND deleted_at IS NULL')
+      .bind(appt.id, iso, Number(body.followUpItemId), Number(body.followUpOf)).run().catch(() => {})
+  }
   await audit(env, me.email, admit ? 'admit' : walkIn ? 'walk_in' : 'book', 'appointment', appt.id, { petId: pet.id, day, time })
   return json({ appointment: await loadAppointment(env, appt.id) }, 201)
 }

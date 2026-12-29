@@ -83,7 +83,10 @@ const formatStamp = (iso) => `${prettyDay(new Date(Date.parse(iso) + 8 * 3600e3)
 export function Entry({ e, as: Tag = 'li' }) {
   const [showLog, setShowLog] = useState(false)
   const d = e.details || {}
-  const plan = [['Weight', d.weightKg != null && `${d.weightKg} kg`], ['Follow-Up', d.followUpDays && `In ${d.followUpDays} day${d.followUpDays === 1 ? '' : 's'}${d.followUpReason ? `: ${d.followUpReason}` : ''}`],
+  const fuSummary = Array.isArray(d.followUps) && d.followUps.length
+    ? d.followUps.map((f) => `In ${f.days} day${f.days === 1 ? '' : 's'}${f.dueDay ? ` (${prettyDay(f.dueDay)})` : ''}${f.reason ? `: ${f.reason}` : ''}`).join(' · ')
+    : d.followUpDays && `In ${d.followUpDays} day${d.followUpDays === 1 ? '' : 's'}${d.followUpReason ? `: ${d.followUpReason}` : ''}`
+  const plan = [['Weight', d.weightKg != null && `${d.weightKg} kg`], ['Follow-Up', fuSummary],
     ['Status', d.status && `${d.status[0].toUpperCase()}${d.status.slice(1)}${d.priority ? ` · ${d.priority} priority` : ''}`],
     ['Start', d.start && prettyDay(d.start)], ['Target End', d.targetEnd && prettyDay(d.targetEnd)],
     ['Objectives', d.objectives], ['Protocol', d.protocol], ['Veterinarian', d.vet]].filter(([, v]) => v)

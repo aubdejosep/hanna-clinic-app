@@ -155,7 +155,7 @@ export function BookPanel({ pet: givenPet, defaultDay, followUpOf, onClose, onDo
     setBusy(true)
     setError(null)
     try {
-      const res = await api('appointments', { method: 'POST', body: { petId: pet.id, day, time, items: toSend(items), reason, staffIds, emergency, followUpOf: followUpOf?.id } })
+      const res = await api('appointments', { method: 'POST', body: { petId: pet.id, day, time, items: toSend(items), reason, staffIds, emergency, followUpOf: followUpOf?.id, followUpItemId: followUpOf?.followUpId } })
       onDone(res.appointment)
     } catch (err) {
       setError(err)
