@@ -2432,8 +2432,9 @@ td .sms-ref { display: block; white-space: nowrap; font-variant-numeric: tabular
   background: var(--surface-alt); border: 1px solid var(--border);
 }
 .fu-presets { display: flex; flex-wrap: wrap; gap: 6px; }
-.fu-presets .chip-btn.is-active {
-  background: var(--accent); color: #fff; border-color: var(--accent);
+.fu-presets .chip-btn.is-active,
+.fu-presets .chip-btn.is-active:hover {
+  background: var(--teal-deep); color: #fff; border-color: var(--teal-deep);
 }
 
 /* Clinic Operations ▸ Campaigns */

@@ -125,8 +125,7 @@ function WeightToday({ a, onChange }) {
 }
 
 const FU_PRESETS = [
-  [3, '3d'], [5, '5d'], [7, '7d'], [14, '14d'], [21, '21d'],
-  [30, '30d'], [60, '60d'], [90, '90d'], [180, '6m'], [365, '1 yr'],
+  [7, '7d'], [14, '14d'], [30, '30d'], [60, '60d'], [90, '90d'], [365, '1 year'],
 ]
 
 // Needs a Follow-Up: unlimited follow-ups per visit (e.g. separate timelines for Deworming and Vaccine),
