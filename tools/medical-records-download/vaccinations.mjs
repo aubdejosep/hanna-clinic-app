@@ -394,19 +394,21 @@ while (true) {
 
     const pIds = matched.map((t) => t.petId)
     const label = `${row.pet} (${row.owner})`
+    const firstBefore = rows[0] ? `${rows[0].pet}|${rows[0].phone}` : ''
     try {
-      let targetPage = page
-      if (row.href) {
-        targetPage = petTab
-        await targetPage.goto(toPetProfileUrl(row.href) || row.href, { waitUntil: 'domcontentloaded', timeout: PAGE_TIMEOUT_MS })
-        if (await onLoginPage(targetPage)) throw Object.assign(new Error('logged out'), { loggedOut: true })
-      } else {
+      let profileUrl = toPetProfileUrl(row.href)
+      if (!profileUrl) {
         const tr = page.locator('table tbody tr').nth(row.index)
-        await tr.locator('td').last().locator('a, button').first().click()
-        await page.waitForURL((u) => u.href !== listUrl, { timeout: 15000 }).catch(() => {})
+        await tr.locator('td').last().locator('a, button').first().click({ timeout: 15000 })
+        await page.waitForURL((u) => u.href !== listUrl, { timeout: 15000 })
+        profileUrl = toPetProfileUrl(page.url()) || page.url()
+        await page.goBack({ waitUntil: 'domcontentloaded' }).catch(() => {})
       }
 
-      const vaccinations = await scrapePetVaccinations(targetPage)
+      await petTab.goto(profileUrl, { waitUntil: 'domcontentloaded', timeout: PAGE_TIMEOUT_MS })
+      if (await onLoginPage(petTab)) throw Object.assign(new Error('logged out'), { loggedOut: true })
+
+      const vaccinations = await scrapePetVaccinations(petTab)
       const record = { petIds: pIds, pet: row.pet, owner: row.owner, phone: row.phone, vaccinations, scrapedAt: new Date().toISOString() }
       appendFileSync(JSONL, JSON.stringify(record) + '\n')
       for (const pid of pIds) {
@@ -434,13 +436,17 @@ while (true) {
       }
       saveProgress()
       log(`  Failed ${label}: ${String(err.message || err).split('\n')[0]}`)
-      await snapshot(row.href ? petTab : page, `failed-${row.pet}`)
+      await snapshot(petTab, `failed-${row.pet}`)
     }
 
     if (!row.href) {
-      if (page.url() !== listUrl) await page.goBack({ waitUntil: 'domcontentloaded' }).catch(() => {})
-      const ok = await waitForTable(page).then(() => true).catch(() => false)
-      if (!ok) pageNo = await openList(page, pageNo)
+      const onList = new URL(page.url()).pathname === new URL(LIST_URL).pathname
+      const ok = onList && (await waitForTable(page).then(() => true).catch(() => false))
+      const cur = ok ? await readListRows(page) : []
+      const firstNow = cur[0] ? `${cur[0].pet}|${cur[0].phone}` : ''
+      if (!ok || !cur.length || (firstBefore && firstNow !== firstBefore)) {
+        pageNo = await openList(page, pageNo)
+      }
     }
   }
 
