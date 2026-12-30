@@ -135,7 +135,7 @@ export default function PetPage() {
 
           <PetAppointments pet={p} onBook={() => setPanel('book')} />
 
-          <ClinicalHistoryTable pet={p} data={records.data} error={records.error} />
+          <ClinicalHistoryTable pet={p} data={records.data} error={records.error} onChanged={records.reload} />
 
           <MedicalHistory pet={p} data={records.data} error={records.error} onChanged={records.reload} />
         </div>

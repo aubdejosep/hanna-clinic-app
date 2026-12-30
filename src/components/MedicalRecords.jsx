@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, ClipboardList, Download, FileHeart, FileUp, History, Image, LayoutGrid, List, NotebookPen, Package, Pencil, Pill, Plus, Search, Stethoscope, Syringe, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ClipboardList, Download, FileHeart, FileUp, History, Image, LayoutGrid, List, NotebookPen, Package, Pencil, Pill, Plus, RotateCcw, Search, Stethoscope, Syringe, Trash2, X } from 'lucide-react'
 import { Empty, ErrorNote, Pager, Panel, PawLoader, useToast } from './ui.jsx'
 import WritePanel, { KINDS, WRITERS } from './RecordEntryEditor.jsx'
 import ImportPetRecords from './ImportPetRecords.jsx'
+import { api } from '../lib/api.js'
 import { useApi } from '../lib/useApi.js'
 import { canManage, useStaff } from '../lib/staff.js'
 import { prettyDay } from '../lib/format.js'
@@ -532,11 +533,38 @@ export function VisitRecord({ petId, day, showEmpty }) {
   )
 }
 
-// Pet record page: vaccination, diagnosis and notes history in one clean filterable table.
-export function ClinicalHistoryTable({ pet, data, error }) {
+// Pet record page: vaccination, diagnosis and notes history in one clean filterable table,
+// with soft-delete, a Deleted tab with Undo/Restore, and owner/admin-only Delete Permanently.
+export function ClinicalHistoryTable({ pet, data, error, onChanged }) {
+  const staff = useStaff()
+  const toast = useToast()
+  const canWrite = WRITERS.includes(staff?.role)
+  const isManager = canManage(staff)
   const [filter, setFilter] = useState('all')
   const [page, setPage] = useState(1)
+  const [busyId, setBusyId] = useState(null)
   const pageSize = 10
+
+  const shapeRow = (e, r = null) => {
+    const isVax = e.type === 'vaccination'
+    const isDx = e.type === 'diagnosis'
+    const itemsLine = (e.items || []).map(itemText).filter(Boolean).join(', ')
+    const title = isVax ? (itemsLine || e.title || 'Vaccination') : (e.title || (isDx ? 'Diagnosis' : 'Note'))
+    return {
+      id: e.id,
+      recordId: e.recordId || r?.id,
+      day: e.day || r?.day,
+      type: e.type,
+      title,
+      detail: isVax ? e.description : [e.description, itemsLine].filter(Boolean).join('\n'),
+      by: e.by || (e.auto ? 'Check-out' : null),
+      auto: !!e.auto,
+      appointmentId: e.appointmentId ?? r?.appointmentId ?? null,
+      appointmentNo: e.appointmentNo ?? r?.appointmentNo ?? null,
+      deletedAt: e.deletedAt || null,
+      deletedBy: e.deletedBy || null,
+    }
+  }
 
   const rows = useMemo(() => {
     const out = []
@@ -546,59 +574,99 @@ export function ClinicalHistoryTable({ pet, data, error }) {
         const isDx = e.type === 'diagnosis'
         const isNote = e.type === 'note' && !e.auto && !e.details?.booked
         if (!isVax && !isDx && !isNote) continue
-        const itemsLine = (e.items || []).map(itemText).filter(Boolean).join(', ')
-        const title = isVax ? (itemsLine || e.title || 'Vaccination') : (e.title || (isDx ? 'Diagnosis' : 'Note'))
-        out.push({
-          id: e.id,
-          day: e.day || r.day,
-          type: e.type,
-          title,
-          detail: isVax ? e.description : [e.description, itemsLine].filter(Boolean).join('\n'),
-          by: e.by || (e.auto ? 'Check-out' : null),
-          appointmentId: r.appointmentId,
-          appointmentNo: r.appointmentNo,
-        })
+        out.push(shapeRow(e, r))
       }
     }
     return out.sort((a, b) => String(b.day || '').localeCompare(String(a.day || '')) || b.id - a.id)
   }, [data])
+
+  const deletedRows = useMemo(() => (data?.deletedEntries || []).map((e) => shapeRow(e)), [data])
 
   const counts = useMemo(() => ({
     all: rows.length,
     vaccination: rows.filter((x) => x.type === 'vaccination').length,
     diagnosis: rows.filter((x) => x.type === 'diagnosis').length,
     note: rows.filter((x) => x.type === 'note').length,
-  }), [rows])
+    deleted: deletedRows.length,
+  }), [rows, deletedRows])
 
-  const filtered = useMemo(() => (filter === 'all' ? rows : rows.filter((x) => x.type === filter)), [rows, filter])
+  const isDeletedTab = filter === 'deleted'
+  const filtered = useMemo(() => {
+    if (filter === 'deleted') return deletedRows
+    if (filter === 'all') return rows
+    return rows.filter((x) => x.type === filter)
+  }, [rows, deletedRows, filter])
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize))
   const at = Math.min(page, pages)
   const slice = filtered.slice((at - 1) * pageSize, at * pageSize)
+
+  async function softDelete(row) {
+    setBusyId(row.id)
+    try {
+      await api(`records/${row.recordId}/entries/${row.id}`, { method: 'DELETE' })
+      toast(`${row.title} moved to Deleted`)
+      onChanged?.()
+    } catch (err) {
+      toast(err.message || 'Could not delete entry.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  async function restoreEntry(row) {
+    setBusyId(row.id)
+    try {
+      await api(`records/${row.recordId}/entries/${row.id}`, { method: 'POST', body: { action: 'restore' } })
+      toast(`${row.title} restored`)
+      onChanged?.()
+    } catch (err) {
+      toast(err.message || 'Could not restore entry.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  async function deletePermanently(row) {
+    if (!window.confirm(`Permanently delete "${row.title}" (${prettyDay(row.day)})? This cannot be undone.`)) return
+    setBusyId(row.id)
+    try {
+      await api(`records/${row.recordId}/entries/${row.id}?permanent=1`, { method: 'DELETE' })
+      toast(`${row.title} permanently deleted`)
+      onChanged?.()
+    } catch (err) {
+      toast(err.message || 'Could not permanently delete entry.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const tabs = [
+    ['all', 'All'],
+    ['vaccination', 'Vaccinations'],
+    ['diagnosis', 'Diagnosis'],
+    ['note', 'Notes'],
+    ...(deletedRows.length > 0 || isDeletedTab ? [['deleted', 'Deleted']] : []),
+  ]
 
   return (
     <section className="card">
       <div className="card-head">
         <div>
           <h2>Vaccination, Diagnosis &amp; Notes History</h2>
-          <p>{data ? `${rows.length} ${rows.length === 1 ? 'entry' : 'entries'} for ${pet.name}` : '…'}</p>
+          <p>{data ? `${rows.length} ${rows.length === 1 ? 'entry' : 'entries'} for ${pet.name}${deletedRows.length ? ` · ${deletedRows.length} deleted` : ''}` : '…'}</p>
         </div>
       </div>
       {error ? (
         <div className="card-pad"><ErrorNote error={error} /></div>
       ) : !data ? (
         <PawLoader small label="Loading history…" />
-      ) : !rows.length ? (
+      ) : !rows.length && !deletedRows.length ? (
         <p className="card-pad muted" style={{ margin: 0 }}>No vaccinations, diagnoses or notes recorded for {pet.name} yet.</p>
       ) : (
         <>
           <div className="toolbar">
             <div className="tabs" role="group" aria-label="Filter history">
-              {[
-                ['all', 'All'],
-                ['vaccination', 'Vaccinations'],
-                ['diagnosis', 'Diagnosis'],
-                ['note', 'Notes'],
-              ].map(([k, label]) => (
+              {tabs.map(([k, label]) => (
                 <button key={k} type="button" className="tab" aria-pressed={filter === k} onClick={() => { setFilter(k); setPage(1) }}>
                   {label} <span className="tab-count">{counts[k]}</span>
                 </button>
@@ -614,7 +682,8 @@ export function ClinicalHistoryTable({ pet, data, error }) {
                   <th>Date</th>
                   <th>Type</th>
                   <th>Details</th>
-                  <th className="hide-sm">Recorded By</th>
+                  <th className="hide-sm">{isDeletedTab ? 'Deleted By' : 'Recorded By'}</th>
+                  {canWrite && <th><span className="sr-only">Actions</span></th>}
                 </tr>
               </thead>
               <tbody>
@@ -633,7 +702,55 @@ export function ClinicalHistoryTable({ pet, data, error }) {
                       <strong>{row.title}</strong>
                       {row.detail && <span className="cell-sub" style={{ whiteSpace: 'pre-line' }}>{row.detail}</span>}
                     </td>
-                    <td className="hide-sm nowrap" data-label="Recorded By">{row.by || '—'}</td>
+                    <td className="hide-sm nowrap" data-label={isDeletedTab ? 'Deleted By' : 'Recorded By'}>
+                      {isDeletedTab ? (
+                        <>
+                          <span>{row.deletedBy || '—'}</span>
+                          {row.deletedAt && <span className="cell-sub">{formatStamp(row.deletedAt)}</span>}
+                        </>
+                      ) : (
+                        row.by || '—'
+                      )}
+                    </td>
+                    {canWrite && (
+                      <td className="row-action nowrap">
+                        {isDeletedTab ? (
+                          <span className="inline-row" style={{ gap: 6, justifyContent: 'flex-end' }}>
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-quiet"
+                              onClick={() => restoreEntry(row)}
+                              disabled={busyId === row.id}
+                              title="Undo delete and restore entry"
+                            >
+                              <RotateCcw size={13} aria-hidden /> Undo
+                            </button>
+                            {isManager && (
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-dark"
+                                onClick={() => deletePermanently(row)}
+                                disabled={busyId === row.id}
+                                title="Delete permanently (owners and admins only)"
+                              >
+                                <Trash2 size={13} aria-hidden /> Delete Permanently
+                              </button>
+                            )}
+                          </span>
+                        ) : !row.auto && row.recordId ? (
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            onClick={() => softDelete(row)}
+                            disabled={busyId === row.id}
+                            aria-label={`Delete ${row.title}`}
+                            title="Delete (can be undone)"
+                          >
+                            <Trash2 />
+                          </button>
+                        ) : null}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
