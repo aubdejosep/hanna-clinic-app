@@ -239,19 +239,51 @@ async function openList(page, target = 1) {
   return at
 }
 
-// Reads VetAssist's Info -> Vaccination Records table on a pet's detail page.
+function toPetProfileUrl(url) {
+  if (!url) return null
+  try {
+    const u = new URL(url)
+    const m = u.pathname.match(/\/(?:medical-records|pets)\/(\d+)/)
+    if (m) return `${u.origin}/pets/${m[1]}`
+  } catch { /* ignore */ }
+  return null
+}
+
+// Reads VetAssist's /pets/:id Info -> Vaccination Records table.
 async function scrapePetVaccinations(page) {
-  // Click the "Info" tab if Vaccination Records isn't already visible.
+  // If we landed on /medical-records/:id, jump straight to /pets/:id where Info -> Vaccination Records lives.
+  const profileUrl = toPetProfileUrl(page.url())
+  if (profileUrl && !/\/pets\/\d+\/?$/.test(new URL(page.url()).pathname)) {
+    await page.goto(profileUrl, { waitUntil: 'domcontentloaded', timeout: PAGE_TIMEOUT_MS })
+    if (await onLoginPage(page)) throw Object.assign(new Error('logged out'), { loggedOut: true })
+  }
+
+  // Wait for the Vaccination Records section to appear (scrolls into view if below the fold).
   const vaxHeading = page.getByText(/vaccination records/i).first()
   if (!(await vaxHeading.isVisible().catch(() => false))) {
     const infoTab = page.locator('button, a, [role="tab"]').filter({ hasText: /^\s*info\s*$/i }).filter({ visible: true }).first()
     if (await infoTab.isVisible().catch(() => false)) {
       await infoTab.click().catch(() => {})
-      await sleep(500)
+      await sleep(400)
     }
   }
-  await vaxHeading.waitFor({ state: 'visible', timeout: 20000 })
-  await sleep(600)
+  await vaxHeading.waitFor({ state: 'attached', timeout: 20000 })
+  await vaxHeading.scrollIntoViewIfNeeded().catch(() => {})
+
+  // Wait up to 8s for either vaccination rows or an empty-state message ("0 records" / "No vaccination").
+  for (let i = 0; i < 32; i++) {
+    const ready = await page.evaluate(() => {
+      const tables = [...document.querySelectorAll('table')]
+      const vaxTable = tables.find((t) => /date administered/i.test(t.querySelector('thead')?.innerText || ''))
+      if (vaxTable && vaxTable.querySelectorAll('tbody tr').length > 0) return 'rows'
+      const txt = document.body.innerText || ''
+      if (/0 records on file|no vaccination records/i.test(txt)) return 'empty'
+      return null
+    })
+    if (ready) break
+    await sleep(250)
+  }
+  await sleep(300)
 
   // Find the table whose header contains "Date Administered" and read all rows.
   const rows = await page.evaluate(() => {
@@ -366,11 +398,12 @@ while (true) {
       let targetPage = page
       if (row.href) {
         targetPage = petTab
-        await targetPage.goto(row.href, { waitUntil: 'domcontentloaded', timeout: PAGE_TIMEOUT_MS })
+        await targetPage.goto(toPetProfileUrl(row.href) || row.href, { waitUntil: 'domcontentloaded', timeout: PAGE_TIMEOUT_MS })
         if (await onLoginPage(targetPage)) throw Object.assign(new Error('logged out'), { loggedOut: true })
       } else {
         const tr = page.locator('table tbody tr').nth(row.index)
         await tr.locator('td').last().locator('a, button').first().click()
+        await page.waitForURL((u) => u.href !== listUrl, { timeout: 15000 }).catch(() => {})
       }
 
       const vaccinations = await scrapePetVaccinations(targetPage)
