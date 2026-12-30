@@ -19,7 +19,11 @@
     "sync": "node sync.mjs",
     "sync-all": "node sync.mjs --services --medications",
     "sync:push": "node sync-state.mjs push",
-    "sync:pull": "node sync-state.mjs pull"
+    "sync:pull": "node sync-state.mjs pull",
+    "vaccinations:targets": "node vaccinations-apply.mjs --export-targets",
+    "vaccinations-test": "node vaccinations.mjs --limit 5",
+    "vaccinations": "node vaccinations.mjs",
+    "vaccinations:apply": "node vaccinations-apply.mjs"
   },
   "dependencies": {
     "playwright-core": "1.63.0",
