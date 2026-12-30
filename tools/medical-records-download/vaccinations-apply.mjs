@@ -25,17 +25,25 @@ const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').tr
 const sqlStr = (s) => `'${String(s).replace(/'/g, "''")}'`
 
 function runWrangler(args) {
-  const cmd = process.platform === 'win32' ? 'npx.cmd' : 'npx'
-  const out = execFileSync(cmd, ['wrangler', ...args], {
+  const localWrangler = join(REPO_ROOT, 'node_modules', 'wrangler', 'bin', 'wrangler.js')
+  if (existsSync(localWrangler)) {
+    return execFileSync(process.execPath, [localWrangler, ...args], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+      maxBuffer: 50 * 1024 * 1024,
+    })
+  }
+  return execFileSync('npx', ['wrangler', ...args], {
     cwd: REPO_ROOT,
     encoding: 'utf8',
+    shell: process.platform === 'win32',
     maxBuffer: 50 * 1024 * 1024,
   })
-  return out
 }
 
 function queryD1(sql) {
-  const raw = runWrangler(['d1', 'execute', 'hanna-clinic', '--remote', '--json', '--command', sql])
+  const oneLine = sql.replace(/\s+/g, ' ').trim()
+  const raw = runWrangler(['d1', 'execute', 'hanna-clinic', '--remote', '--json', '--command', oneLine])
   const parsed = JSON.parse(raw)
   const first = Array.isArray(parsed) ? parsed[0] : parsed
   return first?.results || []
