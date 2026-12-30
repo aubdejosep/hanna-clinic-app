@@ -243,7 +243,7 @@ function toPetProfileUrl(url) {
   if (!url) return null
   try {
     const u = new URL(url)
-    const m = u.pathname.match(/\/(?:medical-records|pets)\/(\d+)/)
+    const m = u.pathname.match(/\/(?:medical-records\/pet|medical-records|pets|pet)\/(\d+)/)
     if (m) return `${u.origin}/pets/${m[1]}`
   } catch { /* ignore */ }
   return null
