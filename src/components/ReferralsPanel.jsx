@@ -140,7 +140,7 @@ export default function ReferralsPanel() {
       <section className="card card-pad">
         <h2 style={{ margin: '0 0 4px' }}>Log New Referral &amp; Send Code SMS</h2>
         <p className="cell-sub" style={{ margin: '0 0 14px' }}>
-          Generates a unique <strong>HANNA-XXXX</strong> code and immediately texts the referred friend with their perk instructions (15% Off 1st Full Grooming or Free Nail Trim + Ear Cleaning w/ paid vet service).
+          Generates a unique <strong>HANNA-XXXX</strong> code and immediately texts the referred friend with their perk instructions (Free Nail Trim + Ear Cleaning w/ any paid vet or grooming visit).
         </p>
         <form onSubmit={onCreate} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div className="form-row">
@@ -267,7 +267,7 @@ export default function ReferralsPanel() {
                           )}
                           {r.status === 'completed' && (
                             <>
-                              <button type="button" className="btn btn-sm" disabled={isBusy} onClick={() => runAction(r.id, 'reward', { rewardChoice: isMilestone ? '3rd Referral Free Full Grooming' : 'Free Deworming / Nail+Ear Trim' })}>
+                              <button type="button" className="btn btn-sm" disabled={isBusy} onClick={() => runAction(r.id, 'reward', { rewardChoice: isMilestone ? '3rd Referral Free Full Grooming' : 'Free Nail Trim + Ear Cleaning' })}>
                                 Mark Reward Claimed
                               </button>
                               <button type="button" className="btn btn-quiet btn-sm" disabled={isBusy} onClick={() => runAction(r.id, 'resend_referrer')}>
