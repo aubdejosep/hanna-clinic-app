@@ -14,7 +14,7 @@ import { THEMES, TEXT_SIZES, applyBrandColors, applyDisplay } from '../lib/theme
 import { DEFAULT_FONTS, FONTS, FONT_PARTS, MENU_WEIGHTS, cleanFonts } from '../../lib/fonts.js'
 import { BRAND_AREAS, BRAND_PRESETS, DEFAULT_BRAND_COLORS, contrastWarnings, normalizeHex } from '../../lib/brandColors.js'
 
-const FONT_STACK = { heros: 'var(--stack-heros)', montserrat: 'var(--stack-montserrat)', system: 'var(--stack-system)' }
+const FONT_STACK = { inter: 'var(--stack-inter)', heros: 'var(--stack-heros)', montserrat: 'var(--stack-montserrat)', system: 'var(--stack-system)' }
 // The gym app's look: Montserrat headings, the system font (Segoe UI) everywhere else, a regular-weight menu.
 const GYM_LOOK = { head: 'montserrat', menu: 'system', text: 'system', button: 'system', menuWeight: 'regular' }
 

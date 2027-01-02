@@ -8,7 +8,7 @@
     if (t.textSize && t.textSize !== 'standard') root.dataset.text = t.textSize
     var f = t.fonts || {}
     ;['head', 'menu', 'text', 'button'].forEach(function (k) {
-      if (f[k] === 'montserrat' || f[k] === 'system' || f[k] === 'heros') root.dataset['font' + k[0].toUpperCase() + k.slice(1)] = f[k]
+      if (f[k] === 'inter' || f[k] === 'montserrat' || f[k] === 'system' || f[k] === 'heros') root.dataset['font' + k[0].toUpperCase() + k.slice(1)] = f[k]
     })
     if (f.menuWeight === 'regular' || f.menuWeight === 'semibold' || f.menuWeight === 'bold') root.dataset.menuWeight = f.menuWeight
     if (!t.theme || t.theme === 'brand') {

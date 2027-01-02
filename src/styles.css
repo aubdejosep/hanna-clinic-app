@@ -18,6 +18,9 @@
 @font-face { font-family: "Montserrat"; font-style: normal; font-weight: 400; font-display: swap; src: url("/fonts/montserrat-400.woff2") format("woff2"); }
 @font-face { font-family: "Montserrat"; font-style: normal; font-weight: 600; font-display: swap; src: url("/fonts/montserrat-600.woff2") format("woff2"); }
 @font-face { font-family: "Montserrat"; font-style: normal; font-weight: 700; font-display: swap; src: url("/fonts/montserrat-700.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400; font-display: swap; src: url("/fonts/inter-400.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 600; font-display: swap; src: url("/fonts/inter-600.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 700; font-display: swap; src: url("/fonts/inter-700.woff2") format("woff2"); }
 
 :root {
   /* Brand */
@@ -53,6 +56,7 @@
   --radius-sm: 12px;
   --radius-field: 10px;
 
+  --stack-inter: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, Roboto, Arial, sans-serif;
   --stack-heros: "TeX Gyre Heros", "Helvetica Neue", Helvetica, Arial, sans-serif;
   --stack-montserrat: "Montserrat", "TeX Gyre Heros", Arial, sans-serif;
   --stack-system: "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, Roboto, Arial, sans-serif;
@@ -111,15 +115,19 @@
   --radius-sm: 8px;
   --radius-field: 6px;
 }
+:root[data-font-head="inter"] { --font-head: var(--stack-inter); }
 :root[data-font-head="heros"] { --font-head: var(--stack-heros); }
 :root[data-font-head="montserrat"] { --font-head: var(--stack-montserrat); }
 :root[data-font-head="system"] { --font-head: var(--stack-system); }
+:root[data-font-menu="inter"] { --font-menu: var(--stack-inter); }
 :root[data-font-menu="heros"] { --font-menu: var(--stack-heros); }
 :root[data-font-menu="montserrat"] { --font-menu: var(--stack-montserrat); }
 :root[data-font-menu="system"] { --font-menu: var(--stack-system); }
+:root[data-font-text="inter"] { --font-body: var(--stack-inter); }
 :root[data-font-text="heros"] { --font-body: var(--stack-heros); }
 :root[data-font-text="montserrat"] { --font-body: var(--stack-montserrat); }
 :root[data-font-text="system"] { --font-body: var(--stack-system); }
+:root[data-font-button="inter"] { --font-button: var(--stack-inter); }
 :root[data-font-button="heros"] { --font-button: var(--stack-heros); }
 :root[data-font-button="montserrat"] { --font-button: var(--stack-montserrat); }
 :root[data-font-button="system"] { --font-button: var(--stack-system); }
