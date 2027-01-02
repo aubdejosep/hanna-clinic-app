@@ -1,7 +1,7 @@
 // Refer a Fur-Parent tracker & automated SMS workflow inside Clinic Operations ▸ Campaigns.
 
 import { useEffect, useMemo, useState } from 'react'
-import { CheckCircle2, Gift, RefreshCw, Search, Send, Users } from 'lucide-react'
+import { CheckCircle2, Gift, Info, RefreshCw, Search, Send, Users } from 'lucide-react'
 import { Empty, ErrorNote, PawLoader, useToast } from './ui.jsx'
 import { api } from '../lib/api.js'
 
@@ -284,6 +284,34 @@ export default function ReferralsPanel() {
             </table>
           </div>
         )}
+      </section>
+
+      {/* Staff Guide: What this page is for & when to use it */}
+      <section className="card card-pad">
+        <div className="inline-row" style={{ gap: 8, marginBottom: 6 }}>
+          <Info size={18} style={{ color: 'var(--teal-deep)', flex: 'none' }} aria-hidden />
+          <h2 style={{ margin: 0 }}>What This Page Is For &amp; When to Use It</h2>
+        </div>
+        <p className="cell-sub" style={{ margin: '0 0 14px', fontSize: 'var(--fs-body)', color: 'var(--text)' }}>
+          Use this page whenever an existing client (or even a non-client) refers a <strong>brand-new paying fur-parent</strong> to the clinic. It generates their unique <strong>HANNA-XXXX</strong> code, sends the referral and reward SMS automatically, and tracks every <strong>3rd-referral Free Full Grooming</strong> milestone.
+        </p>
+        <ol style={{ margin: '0 0 12px', paddingLeft: 20, display: 'grid', gap: 8, lineHeight: 1.5 }}>
+          <li>
+            <strong>When someone refers a friend:</strong> Enter both names and mobile numbers in the form above and click <strong>Create &amp; Send Code SMS</strong>. The friend immediately gets a text with their <strong>HANNA-XXXX</strong> code and welcome perk.
+          </li>
+          <li>
+            <strong>When the referred friend arrives:</strong> Check <strong>All Records</strong> to confirm they are a brand-new client. On their <strong>paid visit</strong> (Take Payment or Receipts), add the ₱0 tracking item <strong>Refer a Fur-Parent: New Friend Perk</strong> (under <em>2027 Promos &amp; Rewards</em>) — <em>15% Off 1st Full Grooming</em> or <em>Free Nail Trim + Ear Cleaning w/ paid vet service</em>.
+          </li>
+          <li>
+            <strong>After the friend completes a paid visit:</strong> Find their name or code in the tracker above and click <strong>Complete &amp; SMS Referrer</strong>. The app automatically texts the referrer that their reward is unlocked (<em>Free Deworming</em> or <em>Free Nail Trim + Ear Cleaning</em>; every <strong>3rd</strong> completed referral unlocks <strong>Free Full Grooming</strong>).
+          </li>
+          <li>
+            <strong>When the referrer comes in to claim their reward:</strong> Add <strong>Refer a Fur-Parent: Referrer Reward</strong> (₱0, under <em>2027 Promos &amp; Rewards</em>) to their visit or receipt, then come back here and click <strong>Mark Reward Claimed</strong>.
+          </li>
+        </ol>
+        <p className="field-hint" style={{ margin: 0 }}>
+          <strong>Important reminders:</strong> A <strong>paid visit</strong> is required to unlock the referrer’s reward (a free 1st check-up alone does not count yet). Always enter the referrer’s same mobile number so the app counts their 1st, 2nd, and 3rd referral milestones accurately. If a client missed or deleted a text, use <strong>Resend Code</strong> or <strong>Resend Reward SMS</strong>.
+        </p>
       </section>
     </div>
   )
